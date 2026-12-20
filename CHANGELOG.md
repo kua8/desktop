@@ -9,6 +9,7 @@
 
 ### Fixed
 - **An expired sign-in no longer deletes your downloaded mail.** When an account's sign-in expired or was ended elsewhere, Nimbra deleted the mail it kept for it, so signing in again downloaded it all over. It now keeps it, and signing in again picks up where it left off. Only Sign out or removing the account deletes it.
+- **Picking a suggested address closes the list.** In a message written in a window of its own, the list of suggested people stayed open after you picked one, showing the address you had just added, until you clicked elsewhere. It now closes as soon as you pick.
 
 ## [0.1.77] - 2026-12-20
 

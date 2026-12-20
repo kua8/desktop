@@ -1584,6 +1584,26 @@ impl Nimbra {
             self.apply_focus(&focus, window, cx);
         }
         self.sync_editor(window, cx);
+        // Nothing to suggest any more (one was picked, the text cleared): the suggestions'
+        // window goes, as the main window's composer's does (`Nimbra::render`). That one
+        // only closes it while the main window has the keyboard, so a composer in a window
+        // of its own closes its own.
+        let here = window.window_handle();
+        if self.suggest_window.is_some()
+            && self.desk_focus == Some(here)
+            && !self
+                .compose
+                .as_ref()
+                .is_some_and(|c| c.suggest.as_ref().is_some_and(|s| !s.people.is_empty()))
+        {
+            cx.spawn(async move |this, cx| {
+                this.update(cx, |this, cx| {
+                    this.on_desk(Some(here), cx, |this, cx| this.sync_suggestions(cx))
+                })
+                .ok();
+            })
+            .detach();
+        }
         let t = self.theme();
         // Docked, it is laid out under the conversation (`MessageWindow::render`), across
         // the window, its rows as far in as the emails' as in the main window's pane.
