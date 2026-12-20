@@ -246,6 +246,14 @@ impl WpeEditor {
         }
     }
 
+    /// The page's zoom (1 at its own size), with the mail text size.
+    pub fn set_zoom(&self, zoom: f32) {
+        on_view(self.shared.id, move |fns, view, _| {
+            // SAFETY: a live view.
+            unsafe { (fns.nimbra_wpe_view_set_zoom)(view, zoom as f64) };
+        });
+    }
+
     /// Where the editor is, in window points.
     pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
         let s = &self.shared;

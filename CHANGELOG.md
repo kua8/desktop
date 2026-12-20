@@ -4,6 +4,7 @@
 
 ### Changed
 - **The download note moves from the start.** While Nimbra is still finding your conversations, before it knows how many there are, the "Downloading mail" note above Settings now counts them as they come in instead of showing an empty bar.
+- **The message you write follows your mail text size.** What you type in a new message, a reply or a forward now shows at the text size picked in Settings › Appearance or with the Aa button, as the emails you read do, and ⌘+, ⌘- and ⌘0 (Ctrl on Windows and Linux) change it while you write. Only how it looks to you changes: the message you send is the same at any size.
 
 ## [0.1.77] - 2026-12-20
 

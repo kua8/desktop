@@ -245,7 +245,7 @@ const BODY_MIN: f32 = 64.;
 /// What the editor's page was last styled for: dark, full page, the colours (custom ones
 /// change without the set changing), and docked, the column it keeps to (width, side
 /// padding).
-pub(super) type EditorLook = (bool, bool, [Hsla; 6], Option<(f32, f32)>);
+pub(super) type EditorLook = (bool, bool, [Hsla; 6], Option<(f32, f32)>, f32);
 
 /// How tall a docked composer is in a window this tall: at least its fields, a few lines
 /// and its footer, and never so tall that the conversation above it has no room.
@@ -1088,6 +1088,9 @@ impl Nimbra {
             .as_ref()
             .filter(|_| self.compose_docked())
             .and_then(|c| c.dock_column.get());
+        // What is written shows at the mail text size, as emails read do (⌘+ and ⌘- change
+        // it here too); only the view is zoomed, the message sent is the same.
+        let zoom = crate::webview::zoom_for(self.settings.reader_text);
         let look = (
             self.dark,
             full,
@@ -1100,6 +1103,7 @@ impl Nimbra {
                 t.shadow,
             ],
             column,
+            zoom,
         );
         if self.editor_theme != Some(look) {
             let css = |color: Hsla| {
@@ -1112,6 +1116,10 @@ impl Nimbra {
                     c.a
                 )
             };
+            // The page's margins and column are CSS pixels, which the zoom enlarges: they
+            // are given at 1/zoom so they stay in line with the fields above.
+            let px = |points: f32| format!("{}px", points / zoom);
+            editor.set_zoom(zoom);
             editor.theme(serde_json::json!({
                 "--bg": css(t.raised),
                 "--text": css(t.text),
@@ -1121,12 +1129,12 @@ impl Nimbra {
                 "--line": css(t.border_strong),
                 "--shadow": css(t.shadow),
                 "--max": match column {
-                    _ if full => "860px".to_string(),
-                    Some((width, _)) => format!("{width}px"),
+                    _ if full => px(860.),
+                    Some((width, _)) => px(width),
                     None => "none".to_string(),
                 },
-                "--pad": if full { "24px" } else { "14px" },
-                "--side": format!("{}px", column.map_or(20., |(_, side)| side)),
+                "--pad": px(if full { 24. } else { 14. }),
+                "--side": px(column.map_or(20., |(_, side)| side)),
             }));
             self.editor_theme = Some(look);
         }
@@ -1387,6 +1395,10 @@ impl Nimbra {
         // size but 100% the menu fell further right and down the further the card was
         // from the window's top left.
         let origin = self.editor_origin.get();
+        let at = self
+            .editor
+            .as_ref()
+            .map_or(at, |editor| editor.view_point(at));
         let zoom = crate::ui::zoom();
         self.menu_at = ((origin.0 + at.0) / zoom, (origin.1 + at.1) / zoom + 4.);
         cx.spawn(async move |this, cx| {
