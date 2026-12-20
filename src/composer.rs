@@ -247,6 +247,65 @@ const BODY_MIN: f32 = 64.;
 /// padding).
 pub(super) type EditorLook = (bool, bool, [Hsla; 6], Option<(f32, f32)>, f32);
 
+/// A recipient's pill dragged from one of To, Cc and Bcc (`from`, its slot) to another.
+#[derive(Clone)]
+pub(super) struct DraggedRecipient {
+    from: usize,
+    address: String,
+    /// Its pill, which its card is.
+    look: crate::glide::Look,
+    dark: bool,
+}
+
+impl crate::glide::Card for DraggedRecipient {
+    fn card(
+        &self,
+        pose: crate::glide::Pose,
+        _: gpui::Point<gpui::Pixels>,
+        _: Option<gpui::Size<gpui::Pixels>>,
+    ) -> AnyElement {
+        let t = Theme::of(self.dark);
+        crate::glide::lifted((self.look)(), None, 12., pose.lift, &t)
+    }
+}
+
+/// A recipient's pill: their picture and address (the field adds its ×).
+fn recipient_pill(t: &Theme, face: AnyElement, address: &str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(dp(4.))
+        .pl(dp(2.))
+        .pr(dp(3.))
+        .py(dp(1.))
+        .rounded_full()
+        .bg(t.hover)
+        .border_1()
+        .border_color(t.border_strong)
+        .text_size(dp(13.))
+        .child(div().mr(dp(1.)).child(face))
+        .child(short(address, 34))
+}
+
+/// Moves `address` from recipient slot `from` to `to` (0 To, 1 Cc, 2 Bcc), at the end,
+/// unless it is there already. False when it is no longer in `from`.
+fn move_chip(chips: &mut [Vec<String>; 3], from: usize, address: &str, to: usize) -> bool {
+    if from == to || from > 2 || to > 2 {
+        return false;
+    }
+    let Some(at) = chips[from]
+        .iter()
+        .position(|c| c.eq_ignore_ascii_case(address))
+    else {
+        return false;
+    };
+    let chip = chips[from].remove(at);
+    if !chips[to].iter().any(|c| c.eq_ignore_ascii_case(&chip)) {
+        chips[to].push(chip);
+    }
+    true
+}
+
 /// How tall a docked composer is in a window this tall: at least its fields, a few lines
 /// and its footer, and never so tall that the conversation above it has no room.
 fn dock_height(height: f32, window: f32) -> f32 {
@@ -1382,6 +1441,35 @@ impl Nimbra {
     /// `None` for the account's own address.
     pub(super) fn new_message_from(&self, account: &str) -> Option<mail::Person> {
         self.account_ref(account)?.default_from()
+    }
+
+    /// A recipient's face in their pill: typed here by the user, so their own address
+    /// wears their picture. Drawn again for the pill's card while it is dragged.
+    fn recipient_face(&self, person: &str) -> impl Fn() -> AnyElement + 'static {
+        let held = nimbra_core::accounts::Held::OwnCopy;
+        let initials = crate::data::initials(person);
+        let (tone, initials) = self
+            .own_look(person, held, &initials)
+            .unwrap_or((crate::data::tone_for(person), initials));
+        let shown = self.picture_held(person, held);
+        move || super::pictures::face_of(shown.clone(), tone, &initials, 16.)
+    }
+
+    /// A recipient dragged from one of To, Cc and Bcc dropped on another (slot `to`): it
+    /// moves there, and Cc and Bcc show if it went to one of them.
+    fn move_recipient(&mut self, dragged: &DraggedRecipient, to: usize, cx: &mut Context<Self>) {
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        if !move_chip(&mut composer.chips, dragged.from, &dragged.address, to) {
+            return;
+        }
+        if to > 0 {
+            composer.show_cc = true;
+        }
+        composer.sync_placeholder(Field::To, cx);
+        self.composer_changed(cx);
+        cx.notify();
     }
 
     /// The menu of the From account's signatures, under the handle above the signature
@@ -4526,6 +4614,21 @@ impl Nimbra {
                         .children(below),
                 )
         };
+        // To, Cc and Bcc each take a recipient dragged from another of them, tinted while
+        // one is over it.
+        let takes = |row: Div, to: usize, cx: &mut Context<Self>| {
+            let tint = t.hover;
+            row.can_drop(move |value, _, _| {
+                value
+                    .downcast_ref::<DraggedRecipient>()
+                    .is_none_or(|d| d.from != to)
+            })
+            .drag_over::<DraggedRecipient>(move |s, _, _, _| s.bg(tint))
+            .on_drop(cx.listener(move |this, dragged: &DraggedRecipient, _, cx| {
+                crate::glide::landed();
+                this.move_recipient(dragged, to, cx);
+            }))
+        };
         // Each finished address is a pill with a button to take it off.
         let pills = |field: Field, cx: &mut Context<Self>| -> Vec<AnyElement> {
             let Some(slot) = Composer::slot(field) else {
@@ -4536,28 +4639,29 @@ impl Nimbra {
                 .enumerate()
                 .map(|(i, address)| {
                     let hover = t.hover;
-                    let person = mail::address_of(address);
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(dp(4.))
-                        .pl(dp(2.))
-                        .pr(dp(3.))
-                        .py(dp(1.))
-                        .rounded_full()
-                        .bg(t.hover)
-                        .border_1()
-                        .border_color(t.border_strong)
-                        .text_size(dp(13.))
-                        // Typed here by the user: their own address wears their picture.
-                        .child(div().mr(dp(1.)).child(self.face_held(
-                            &person,
-                            nimbra_core::accounts::Held::OwnCopy,
-                            crate::data::tone_for(&person),
-                            &crate::data::initials(&person),
-                            16.,
-                        )))
-                        .child(short(address, 34))
+                    let face = self.recipient_face(&mail::address_of(address));
+                    let dragged = DraggedRecipient {
+                        from: slot,
+                        address: address.clone(),
+                        look: {
+                            let (t, address) = (*t, address.clone());
+                            std::rc::Rc::new(move || {
+                                recipient_pill(&t, face(), &address)
+                                    .pr(dp(8.))
+                                    .into_any_element()
+                            })
+                        },
+                        dark: t.dark,
+                    };
+                    let face = self.recipient_face(&mail::address_of(address));
+                    // Dragged onto another of To, Cc and Bcc, it moves there
+                    // (`move_recipient`). A click on its × still takes it off: a drag
+                    // starts as it moves.
+                    recipient_pill(t, face(), address)
+                        .id(("recipient", slot * 1000 + i))
+                        .on_drag(dragged, |dragged, grab, window, cx| {
+                            crate::glide::start(dragged, grab, window, cx)
+                        })
                         .child(
                             div()
                                 .id(("remove-recipient", slot * 1000 + i))
@@ -4616,6 +4720,14 @@ impl Nimbra {
                     this.step_stop(Stop::ShowCc, -1, true, cx)
                 }))
                 .on_click(cx.listener(|this, _, _, cx| this.open_cc(cx)))
+                // A recipient dropped on it opens Cc and Bcc and goes in Cc.
+                .drag_over::<DraggedRecipient>(move |s, _, _, _| {
+                    s.border_color(accent).text_color(bright)
+                })
+                .on_drop(cx.listener(|this, dragged: &DraggedRecipient, _, cx| {
+                    crate::glide::landed();
+                    this.move_recipient(dragged, 1, cx);
+                }))
                 .into_any_element()
         });
         // An arrow on the line between Cc and Bcc folds the two away again; only while both
@@ -5248,31 +5360,43 @@ impl Nimbra {
                                     })),
                             ),
                     )
-                    .child(field(
-                        &t!("compose-to"),
-                        &composer.to,
-                        pills(Field::To, cx),
-                        cc_toggle,
-                        None,
+                    .child(takes(
+                        field(
+                            &t!("compose-to"),
+                            &composer.to,
+                            pills(Field::To, cx),
+                            cc_toggle,
+                            None,
+                        ),
+                        0,
+                        cx,
                     ))
                     .children(drop_for(Field::To))
                     .when(composer.show_cc, |d| {
-                        d.child(field(
-                            &t!("compose-cc"),
-                            &composer.cc,
-                            pills(Field::Cc, cx),
-                            None,
-                            None,
+                        d.child(takes(
+                            field(
+                                &t!("compose-cc"),
+                                &composer.cc,
+                                pills(Field::Cc, cx),
+                                None,
+                                None,
+                            ),
+                            1,
+                            cx,
                         ))
                         .children(drop_for(Field::Cc))
                         // The arrow is the Bcc row's, drawn over the line above it, so it is on
                         // top of both rows.
-                        .child(field(
-                            &t!("compose-bcc"),
-                            &composer.bcc,
-                            pills(Field::Bcc, cx),
-                            cc_fold,
-                            None,
+                        .child(takes(
+                            field(
+                                &t!("compose-bcc"),
+                                &composer.bcc,
+                                pills(Field::Bcc, cx),
+                                cc_fold,
+                                None,
+                            ),
+                            2,
+                            cx,
                         ))
                         .children(drop_for(Field::Bcc))
                     })
@@ -6368,6 +6492,8 @@ impl Render for ComposeWindow {
             // On Linux the composer's menus (Signature, From) are drawn in this window, over
             // everything else; the editor leaves a hole for them (`notches`).
             .children(owner.update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)))
+            // A recipient's pill being dragged between To, Cc and Bcc (`glide`).
+            .child(crate::glide::layer(window))
             // Its own frame where the desktop draws none (`csd`).
             .children(crate::csd::frame(window, &t, false, |window, cx| {
                 window.dispatch_action(Box::new(HideWindow), cx)
@@ -6614,6 +6740,30 @@ fn spaced(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dragged_recipient_moves_to_the_field_it_is_dropped_on() {
+        let chip = |a: &str| a.to_string();
+        let mut chips = [
+            vec![chip("ana@example.com"), chip("ben@example.com")],
+            vec![chip("Cy@example.com")],
+            Vec::new(),
+        ];
+        // To → Bcc: gone from To, last in Bcc.
+        assert!(move_chip(&mut chips, 0, "ben@example.com", 2));
+        assert_eq!(chips[0], ["ana@example.com"]);
+        assert_eq!(chips[2], ["ben@example.com"]);
+        // Already in the field it goes to: it is there once, and leaves where it was.
+        chips[1].push(chip("ana@example.com"));
+        assert!(move_chip(&mut chips, 0, "ANA@example.com", 1));
+        assert!(chips[0].is_empty());
+        assert_eq!(chips[1], ["Cy@example.com", "ana@example.com"]);
+        // Dropped where it is, gone meanwhile, or nowhere: nothing changes.
+        assert!(!move_chip(&mut chips, 1, "cy@example.com", 1));
+        assert!(!move_chip(&mut chips, 0, "cy@example.com", 1));
+        assert!(!move_chip(&mut chips, 1, "cy@example.com", 3));
+        assert_eq!(chips[1].len(), 2);
+    }
 
     #[test]
     fn no_subject_and_gmails_no_subject_are_the_same_subject() {

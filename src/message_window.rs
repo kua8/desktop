@@ -959,6 +959,8 @@ impl Render for MessageWindow {
                         cx.notify();
                     }
                 }))
+                // A docked reply's recipient being dragged between To, Cc and Bcc (`glide`).
+                .child(crate::glide::layer(window))
                 // Its own frame where the desktop draws none (`csd`).
                 .children(crate::csd::frame(window, &t, false, |window, cx| {
                     window.dispatch_action(Box::new(HideWindow), cx)

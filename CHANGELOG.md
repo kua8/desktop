@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### New
+- **Drag recipients between To, Cc and Bcc.** Drag an address's pill from one of To, Cc and Bcc onto another to move it there, instead of typing it again and taking it off where it was. Dropping it on the Cc Bcc button opens those fields and puts it in Cc.
+
 ### Changed
 - **Sign out signs you out of this device only.** Signing out of a Gmail account also ended its sign-in at Google, which signed that account out of Nimbra on your other computers too. Now it only forgets the account on the device you sign out on. To end Nimbra's access everywhere, remove it under Third-party apps in your Google account.
 - **The download note moves from the start.** While Nimbra is still finding your conversations, before it knows how many there are, the "Downloading mail" note above Settings now counts them as they come in instead of showing an empty bar.
