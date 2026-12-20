@@ -1726,6 +1726,10 @@ pub struct Nimbra {
     unread_return: Option<(ThreadKey, Option<ThreadKey>)>,
     /// What took each cleared thread out of the list, so undo can reverse it.
     removed_by: HashMap<ThreadKey, mail::Change>,
+    /// What each thread's last Trash, Spam, Restore or Not spam moved its account's Drafts
+    /// count by, after the count's floor at zero (`recount`), so that Undo moves it back by
+    /// as much (`recount_back`).
+    drafted: HashMap<ThreadKey, i32>,
     config: Option<gmail::Config>,
     /// Microsoft's sign-in (Outlook.com, Microsoft 365), when it is set up on this Mac.
     microsoft: Option<crate::microsoft::Config>,
@@ -2494,6 +2498,7 @@ impl Nimbra {
             unread_left_out: None,
             unread_return: None,
             removed_by: HashMap::new(),
+            drafted: HashMap::new(),
             config,
             microsoft,
             connection: None,

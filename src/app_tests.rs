@@ -2768,6 +2768,85 @@ fn a_drafts_count_still_holding_a_sent_reply_s_draft_is_asked_again_and_cleared(
 }
 
 #[test]
+fn trashing_a_conversation_whose_draft_was_deleted_before_and_undoing_it_leaves_drafts_alone() {
+    let fake = Fake::new("me@example.com");
+    // t1's reply draft is in Trash already, so Drafts does not count it; t2's is not.
+    let thread = |id: &str, messages: &[&[&str]], at| {
+        let mut row = Fake::thread(id, &[], at);
+        row.message_labels = messages
+            .iter()
+            .map(|m| m.iter().map(|l| l.to_string()).collect())
+            .collect();
+        row.labels = row.message_labels.concat();
+        row.labels.dedup();
+        row.message_count = messages.len();
+        fake.add(row);
+    };
+    let now = chrono::Utc::now().timestamp_millis();
+    thread("t1", &[&["INBOX"], &["DRAFT", "TRASH"]], now - 60_000);
+    thread("t2", &[&["INBOX"], &["DRAFT"]], now - 120_000);
+    thread("t3", &[&["INBOX"], &["DRAFT"]], now - 180_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let drafts = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.counts.get("DRAFT").copied())
+    };
+    let trash = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, thread: &str| {
+        nimbra.update(cx, |n, cx| {
+            n.selected = n.row_of(thread, &n.account_id.clone()).expect("listed");
+            n.remove_selected(mail::Change::Trash, cx);
+        });
+        cx.run_until_parked();
+    };
+    let undo = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |n, cx| n.undo(cx));
+        cx.run_until_parked();
+    };
+    nimbra.update(cx, |n, _| {
+        n.counts.insert("DRAFT".into(), (0, 0));
+    });
+    // Nothing of Drafts goes with t1, and Undo brings nothing back.
+    trash(&nimbra, cx, "t1");
+    assert_eq!(drafts(&nimbra, cx), Some((0, 0)));
+    undo(&nimbra, cx);
+    assert_eq!(drafts(&nimbra, cx), Some((0, 0)), "no draft made up");
+    // t3's row was kept before each message's labels were: only the thread's, so its
+    // draft deleted before looks like one in Drafts. Drafts is at zero already: Trash
+    // takes nothing off, so Undo puts nothing back.
+    nimbra.update(cx, |n, _| {
+        let row = n.row_of("t3", &n.account_id.clone()).expect("listed");
+        n.mails[row].row.message_labels.clear();
+        n.mails[row].row.labels = ["INBOX", "DRAFT", "TRASH"].map(String::from).to_vec();
+    });
+    trash(&nimbra, cx, "t3");
+    assert_eq!(drafts(&nimbra, cx), Some((0, 0)));
+    undo(&nimbra, cx);
+    assert_eq!(drafts(&nimbra, cx), Some((0, 0)), "no draft made up");
+    // t2's draft goes with it, and comes back with Undo.
+    nimbra.update(cx, |n, _| {
+        n.counts.insert("DRAFT".into(), (0, 1));
+    });
+    trash(&nimbra, cx, "t2");
+    assert_eq!(drafts(&nimbra, cx), Some((0, 0)));
+    undo(&nimbra, cx);
+    assert_eq!(drafts(&nimbra, cx), Some((0, 1)));
+    // What an earlier Trash or Restore moved, never undone, is not put back by the Undo
+    // of another change: archived and back, t2 leaves Drafts as it was.
+    nimbra.update(cx, |n, _| {
+        let row = n.row_of("t2", &n.account_id.clone()).expect("listed");
+        let key = n.undo_key(row).expect("a key");
+        n.drafted.insert(key, 1);
+    });
+    nimbra.update(cx, |n, cx| {
+        n.selected = n.row_of("t2", &n.account_id.clone()).expect("listed");
+        n.remove_selected(mail::Change::Archive, cx);
+    });
+    cx.run_until_parked();
+    undo(&nimbra, cx);
+    assert_eq!(drafts(&nimbra, cx), Some((0, 1)), "an Archive's Undo");
+}
+
+#[test]
 fn a_sidebar_drag_that_ends_unheard_lets_its_rows_back_into_their_places() {
     use gpui::{Modifiers, MouseButton, point};
     let mut app = gpui::TestAppContext::single();
