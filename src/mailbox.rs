@@ -6234,9 +6234,11 @@ pub(super) struct RowsPrint {
     pub(super) hash: u64,
     /// The messages the rows hold, told apart by where they are: kept with the print, so
     /// none can be let go and other messages come where they were, nor be changed in place
-    /// (`listing::Shared` copies what is shared before it changes it).
+    /// (`listing::Shared` copies what is shared before it changes it, and never changes its
+    /// HTML in place).
     _messages: Vec<listing::Shared<Vec<listing::Earlier>>>,
     _bodies: Vec<listing::Shared<Vec<nimbra_core::rich::Block>>>,
+    _html: Vec<listing::Shared<str>>,
 }
 
 /// A print of a mailbox's record and its rows as `persist` saves them (`listing::kept`):
@@ -6248,6 +6250,7 @@ pub(super) fn rows_print(record: &str, rows: &[listing::Row]) -> RowsPrint {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     let mut print_messages = Vec::new();
     let mut print_bodies = Vec::new();
+    let mut print_html = Vec::new();
     record.hash(&mut hasher);
     for row in rows {
         // Every field by name, none left to `..`: a field `Row` gains does not build here until
@@ -6294,7 +6297,7 @@ pub(super) fn rows_print(record: &str, rows: &[listing::Row]) -> RowsPrint {
         (labels, message_labels, thread, message_count).hash(&mut hasher);
         (has_attachments, has_invite, participants).hash(&mut hasher);
         (account, listed_in, loaded, reply_all).hash(&mut hasher);
-        (latest_sender, latest_snippet, html).hash(&mut hasher);
+        (latest_sender, latest_snippet).hash(&mut hasher);
         // Those with no `Hash`, as they are saved.
         hash_saved(&mut hasher, cast);
         hash_saved(&mut hasher, header);
@@ -6315,11 +6318,15 @@ pub(super) fn rows_print(record: &str, rows: &[listing::Row]) -> RowsPrint {
         if !body.is_empty() {
             print_bodies.push(body.clone());
         }
+        // The HTML by where it is too: shared text, never changed in place.
+        html.as_ref().map(listing::Shared::as_ptr).hash(&mut hasher);
+        print_html.extend(html.clone());
     }
     RowsPrint {
         hash: hasher.finish(),
         _messages: print_messages,
         _bodies: print_bodies,
+        _html: print_html,
     }
 }
 

@@ -13,12 +13,14 @@
 - **Fewer disk writes while Nimbra sits idle.** A check that finds nothing new no longer saves your Inbox to disk again. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Smoother scrolling in long conversations.** Where a message starts its quoted history, and the start shown of a very long message, are now worked out once instead of on every frame while you scroll. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Switches slide.** Turning a setting on or off in Settings now slides its switch across and fades its colour, instead of jumping. With Reduce motion on, it changes at once. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Snappier IMAP accounts, and lighter long newsletters.** A mail check that finds nothing new no longer saves an IMAP account's whole index again, which on a large mailbox wrote megabytes every 30 seconds and made opening a page or a conversation wait for it. And an email's HTML is now shared by every copy of its row instead of copied for each, so a list of long newsletters takes less memory. Thanks, [nils-fl](https://github.com/nils-fl).
 
 ### Fixed
 - Moving up through the email list with the arrow keys now stops each email right under the day heading pinned at the top, where the first email sits, instead of sliding it under the heading or its fade. Moving down leaves a small gap below it at the bottom, as the search results and Settings search do.
 - **Each Space keeps to its own mail.** New mail for an account in another Space no longer shows up in the All inboxes of the Space you're in; it waits in its own Space. The same goes for a change made in another Space, such as a star or a draft, in every account's mailboxes.
 - **Smooth scrolling with many conversations picked.** With a long run of conversations picked, the list worked out what a drag would carry again for every picked row it drew, on every frame, so scrolling could stutter. It now does this once. Thanks, [nils-fl](https://github.com/nils-fl).
 - **Italic text in an email is italic.** With Show original formatting off, words an email puts in italics were drawn upright, as Nimbra had only Geist's upright faces. It now has Geist's italic and bold italic. Thanks, [MDrueke](https://github.com/MDrueke).
+- **IMAP folders with older attachments load quickly again.** An attachment name an older mail program wrote with an accented letter (an umlaut, say) could make a message unreadable to Nimbra on some servers, such as Dovecot: it was fetched again on its own, so a folder with many of them took minutes to load, other requests timed out, and the message lost its paperclip. These names now read correctly. Thanks, [kurrat](https://github.com/kurrat).
 
 ## [0.1.80] - 2026-12-21
 

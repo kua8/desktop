@@ -2763,7 +2763,7 @@ impl Nimbra {
             .filter(|p| !p.is_empty())
             .collect();
         row.body = nimbra_core::rich::from_text(paragraphs).into();
-        row.html = out.html.clone();
+        row.html = out.html.as_deref().map(Into::into);
         row.loaded = new;
         // Its row where it is listed now (on screen, or kept for a return): brought up to
         // date in place.

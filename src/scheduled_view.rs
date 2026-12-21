@@ -96,7 +96,7 @@ impl Nimbra {
                     .clone()
                     .unwrap_or_else(|| crate::editor::text_to_html(&draft.body));
                 row.body = rich::from_html(&html).into();
-                row.html = Some(html);
+                row.html = Some(html.into());
                 row.header = crate::data::Header {
                     from: mail::Person {
                         name: my_name,

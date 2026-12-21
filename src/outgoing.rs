@@ -1449,7 +1449,7 @@ fn as_message(e: Earlier) -> mail::Message {
         snippet: e.snippet,
         timestamp_ms: h.date_ms,
         blocks: e.blocks,
-        html: e.html,
+        html: e.html.as_deref().map(str::to_string),
         authenticity: h.authenticity,
         own_copy: h.own_copy,
         unread: e.expanded,
@@ -1525,7 +1525,7 @@ impl Nimbra {
                 own_copy: true,
                 ..Default::default()
             },
-            html: out.html,
+            html: out.html.map(Into::into),
         };
         let before = self
             .row_of(&thread, &account)
