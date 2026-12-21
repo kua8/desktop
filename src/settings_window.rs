@@ -1016,6 +1016,20 @@ impl SettingsWindow {
         .detach();
     }
 
+    /// The window came forward: senders may have been blocked or unblocked in the main
+    /// window, and mail kept or cleared there, so both are read again. What is on screen
+    /// stays until the new answers are in: on Linux the pointer passing over the window
+    /// brings it forward, and emptying them each time made Privacy & Security's rows blink
+    /// in and out.
+    fn came_forward(&mut self, cx: &mut Context<Self>) {
+        if self.blocked.is_some() {
+            self.read_blocked(cx);
+        }
+        if self.usage.is_some() {
+            self.read_usage(cx);
+        }
+    }
+
     /// Drops the measure, and any still running, so the next look measures again.
     fn forget_usage(&mut self) {
         self.usage = None;
@@ -1423,11 +1437,7 @@ impl Render for SettingsWindow {
                     #[cfg(target_os = "macos")]
                     crate::notify::refresh_settings();
                     this.read_mail_app(cx);
-                    // Senders may have been blocked or unblocked in the main window, and
-                    // mail kept or cleared there.
-                    this.blocked = None;
-                    this.forget_usage();
-                    cx.notify();
+                    this.came_forward(cx);
                 } else {
                     // Gone to the back while a key was being typed: the app's keys were let
                     // go for it (`start_record`), and the window in front needs them.

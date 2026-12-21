@@ -1291,3 +1291,37 @@ fn spaces_page_without_spaces_fits_down_to_the_narrowest_window() {
         }
     }
 }
+
+#[test]
+fn privacy_and_security_keeps_its_rows_while_the_window_comes_forward() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@example.com", "t1")]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |settings, _, cx| settings.show(Tab::Privacy, None, cx))
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let shown = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |settings, _| {
+                (settings.blocked.is_some(), settings.usage.is_some())
+            })
+            .expect("the Settings window is open")
+    };
+    assert_eq!(
+        shown(cx),
+        (true, true),
+        "the blocked senders and the mail measured"
+    );
+    // The pointer passing over the window brings it forward on Linux.
+    settings
+        .update(cx, |settings, _, cx| settings.came_forward(cx))
+        .expect("the Settings window is open");
+    assert_eq!(
+        shown(cx),
+        (true, true),
+        "nothing blinks out while read again"
+    );
+    cx.run_until_parked();
+    assert_eq!(shown(cx), (true, true));
+}

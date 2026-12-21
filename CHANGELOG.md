@@ -21,6 +21,7 @@
 - **Attachments of a moved email open again.** When an email was moved or renumbered on the mail server after you read it, opening, saving or previewing one of its attachments said the message wasn't there any more. Nimbra now finds the email where it is now and opens the file from there, as View source already did. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Spelling is checked as you type on the Mac.** The message editor never underlined misspelled words on macOS. It now does as you type, and a right-click on an underlined word offers suggestions. Turning it off under Spelling and Grammar in the right-click menu stays off. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Snoozed no longer flashes an email you didn't snooze.** In a Space with several accounts, Snoozed, Reminders and the other shared mailboxes started from each account's own saved list, which was only updated when you opened that account on its own. So for a moment after launch they could show an email that had long left them, such as one snoozed days before. Each account's saved list is now updated whenever the shared mailbox checks it.
+- **Privacy & Security no longer blinks.** Each time the Settings window came to the front (on Linux, just moving the pointer over it), the storage bar under Used on this computer and the Blocked senders count disappeared for a moment while they were measured again, and the rows below jumped. They now stay on screen and update when the new numbers are in.
 
 ## [0.1.79] - 2026-12-20
 
