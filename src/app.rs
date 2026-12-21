@@ -18,7 +18,7 @@ use crate::keyboard::{self, LabelRow, Pane, Row as SidebarRow};
 use crate::leaving::{self, End, Leaving, SavedAs, Steps, Underway};
 use crate::mail::{self, View};
 use crate::rich::{self, Block, Kind};
-use crate::scheduled::{self, Outcome, Scheduled};
+use crate::scheduled::{self, Scheduled, SendReport};
 use crate::sending::{Job, QueuedMail, Stage};
 use crate::settings::AliasSource;
 use crate::theme::{Theme, Tone, c, fade, gradient};
@@ -1214,6 +1214,10 @@ pub struct Nimbra {
     /// What the debug log last said about each account's catch-up, said again only when
     /// it changes.
     catch_up_said: HashMap<String, String>,
+    /// When each IMAP account last filed the copies in Sent it kept (`file_kept_copies`).
+    copies_tried: HashMap<String, std::time::Instant>,
+    /// The accounts filing them right now.
+    filing_copies: HashSet<String>,
     /// Those of `sends` that could not leave this Mac and wait for the connection.
     queue: Vec<Arc<Job>>,
     /// Messages between Send and Gmail having them, of every account.
@@ -2232,6 +2236,8 @@ impl Nimbra {
             catching_up: HashSet::new(),
             stuck: HashMap::new(),
             catch_up_said: HashMap::new(),
+            copies_tried: HashMap::new(),
+            filing_copies: HashSet::new(),
             queue: Vec::new(),
             sends: Vec::new(),
             assistant_held: None,

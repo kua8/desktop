@@ -271,6 +271,9 @@ impl Nimbra {
             cx.notify();
             return;
         }
+        if view.base() == View::Sent {
+            self.file_sent_copies(view, cx);
+        }
         // Listed from what is waiting here, at once.
         if view.base() == View::Scheduled {
             self.enter_mailbox(view);
@@ -2232,15 +2235,23 @@ impl Nimbra {
                                 let faces = faces_of(&news.named, pictures.as_ref());
                                 (news, faces)
                             });
-                            // Snoozes and scheduled sends kept with this account.
+                            // Snoozes and scheduled sends kept with this account, and how
+                            // many of those may have gone without the server saying so.
+                            let mut unsure = 0;
                             let woken = store.as_ref().map_or_else(Vec::new, |store| {
-                                nimbra_core::snooze::carry_out_due(
+                                nimbra_core::snooze::carry_out_due_with_report(
                                     &account,
                                     store,
                                     &connected,
                                     || writes.begin(),
+                                    |report| {
+                                        if report == scheduled::SendReport::Unknown {
+                                            unsure += 1;
+                                        }
+                                    },
                                 )
                             });
+                            let woken = (woken, unsure);
                             anyhow::Ok((at, alerts, changed, unread, woken, rows, counts))
                         })
                         .await;
@@ -2252,7 +2263,8 @@ impl Nimbra {
                         this.feed_checked(&id, checked.as_ref().err(), cx)
                     })
                     .ok();
-                    let Ok((at, alerts, changed, unread, woken, rows, counts)) = checked else {
+                    let Ok((at, alerts, changed, unread, (woken, unsure), rows, counts)) = checked
+                    else {
                         continue; // offline, timed out or signed out: next time
                     };
                     this.update(cx, |this, cx| {
@@ -2289,6 +2301,10 @@ impl Nimbra {
                         if !woken.is_empty() {
                             // Its store's list changed: the chips and Snoozed follow it.
                             this.reread_snoozed_of(id.clone(), cx);
+                        }
+                        // Never sent again by itself: in Drafts, off the schedule.
+                        if unsure > 0 {
+                            this.tell(t!("scheduling-maybe-sent", n = unsure));
                         }
                         // In its inbox (and All inboxes) now, not at the next check, and
                         // counted: the unread number above was read before it woke.
@@ -4533,6 +4549,23 @@ impl Nimbra {
         .detach();
     }
 
+    /// Sent (`view`) opened or reloaded: the copies its accounts kept are filed in it now
+    /// (`file_kept_copies`).
+    fn file_sent_copies(&mut self, view: View, cx: &mut Context<Self>) {
+        let accounts: Vec<String> = if view.is_every() {
+            self.settings
+                .accounts
+                .iter()
+                .map(|a| a.id.clone())
+                .collect()
+        } else {
+            vec![self.account_id.clone()]
+        };
+        for account in accounts {
+            self.file_kept_copies(&account, false, cx);
+        }
+    }
+
     /// Checks for mail. With the sample data, everything that was cleared arrives again.
     pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
         self.reload_gen += 1;
@@ -4545,6 +4578,9 @@ impl Nimbra {
             self.refresh(cx);
             // One that was running quietly is what was asked for now.
             self.checks.show();
+            if self.mailbox.base() == View::Sent {
+                self.file_sent_copies(self.mailbox, cx);
+            }
             return;
         }
         self.done.fill(false);

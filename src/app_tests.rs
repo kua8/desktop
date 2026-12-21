@@ -227,6 +227,145 @@ pub(super) fn signed_in_to<'a>(
     (one, nimbra, cx)
 }
 
+/// The `mail::Provider` methods a wrapper around `Fake` (`self.0`) hands on to it as they
+/// are, but for drafts and sending, which each wrapper writes.
+macro_rules! fake_provider {
+    () => {
+        fn profile(&self) -> anyhow::Result<(String, String)> {
+            self.0.profile()
+        }
+        fn writes(&self) -> u64 {
+            self.0.writes()
+        }
+        fn forget_rows(&self) {
+            self.0.forget_rows()
+        }
+        fn keep_rows_in(&self, store: &Arc<crate::store::Store>) {
+            self.0.keep_rows_in(store)
+        }
+        fn history(&self, start: &str) -> anyhow::Result<mail::Changes> {
+            self.0.history(start)
+        }
+        fn wait_for_change(&self, timeout: Duration) -> bool {
+            self.0.wait_for_change(timeout)
+        }
+        fn attachment_flags(
+            &self,
+            view: View,
+            label_id: Option<&str>,
+            ids: &[String],
+            newest_ms: i64,
+        ) -> anyhow::Result<Vec<mail::Attached>> {
+            self.0.attachment_flags(view, label_id, ids, newest_ms)
+        }
+        fn search_count(&self, query: &str) -> anyhow::Result<Option<mail::SearchCount>> {
+            self.0.search_count(query)
+        }
+        fn threads_page(
+            &self,
+            view: View,
+            label_id: Option<&str>,
+            limit: usize,
+            page: Option<&str>,
+        ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+            self.0.threads_page(view, label_id, limit, page)
+        }
+        fn lists_messages(&self) -> bool {
+            self.0.lists_messages()
+        }
+        fn lists_messages_cheaply(&self) -> bool {
+            self.0.lists_messages_cheaply()
+        }
+        fn fill_page(&self) -> usize {
+            self.0.fill_page()
+        }
+        fn messages_page(
+            &self,
+            view: View,
+            label_id: Option<&str>,
+            limit: usize,
+            page: Option<&str>,
+        ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+            self.0.messages_page(view, label_id, limit, page)
+        }
+        fn message_rows(
+            &self,
+            threads: &[String],
+            recipient: bool,
+        ) -> anyhow::Result<Vec<Option<Vec<mail::Summary>>>> {
+            self.0.message_rows(threads, recipient)
+        }
+        fn message(&self, id: &str) -> anyhow::Result<mail::Message> {
+            self.0.message(id)
+        }
+        fn page_after(
+            &self,
+            view: View,
+            label_id: Option<&str>,
+            count: usize,
+        ) -> anyhow::Result<Option<String>> {
+            self.0.page_after(view, label_id, count)
+        }
+        fn summary(&self, id: &str, recipient: bool) -> anyhow::Result<mail::Summary> {
+            self.0.summary(id, recipient)
+        }
+        fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
+            self.0.thread(id)
+        }
+        fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+            self.0.download(message_id, attachment_id)
+        }
+        fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
+            self.0.change(id, change)
+        }
+        fn draft_for_thread(&self, thread_id: &str) -> anyhow::Result<mail::Draft> {
+            self.0.draft_for_thread(thread_id)
+        }
+        fn draft(&self, id: &str) -> anyhow::Result<mail::Draft> {
+            self.0.draft(id)
+        }
+        fn send_saved_draft(&self, id: &str) -> anyhow::Result<()> {
+            self.0.send_saved_draft(id)
+        }
+        fn delete_draft(&self, id: &str) -> anyhow::Result<()> {
+            self.0.delete_draft(id)
+        }
+        fn delete_thread(&self, id: &str) -> anyhow::Result<()> {
+            self.0.delete_thread(id)
+        }
+        fn labels(&self) -> anyhow::Result<Vec<mail::Label>> {
+            self.0.labels()
+        }
+        fn create_label(&self, name: &str) -> anyhow::Result<mail::Label> {
+            self.0.create_label(name)
+        }
+        fn rename_label(&self, id: &str, name: &str) -> anyhow::Result<()> {
+            self.0.rename_label(id, name)
+        }
+        fn delete_label(&self, id: &str) -> anyhow::Result<()> {
+            self.0.delete_label(id)
+        }
+        fn add_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+            self.0.add_label(id, label_id)
+        }
+        fn remove_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+            self.0.remove_label(id, label_id)
+        }
+        fn relabel(&self, id: &str, add: &[&str], remove: &[&str]) -> anyhow::Result<()> {
+            self.0.relabel(id, add, remove)
+        }
+        fn counts(&self, label_ids: &[String]) -> HashMap<String, (u32, u32)> {
+            self.0.counts(label_ids)
+        }
+        fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
+            self.0.count_clock()
+        }
+        fn unread_elsewhere(&self) -> anyhow::Result<u32> {
+            self.0.unread_elsewhere()
+        }
+    };
+}
+
 /// `Fake` on a server where the message being forwarded is gone: a draft or a message with
 /// files read from the server (`kept`) is neither saved nor sent, as an IMAP account answers
 /// then (`mail::ForwardedGone`). Everything else is the fake's.
@@ -243,99 +382,8 @@ impl ForwardGone {
 }
 
 impl mail::Provider for ForwardGone {
-    fn profile(&self) -> anyhow::Result<(String, String)> {
-        self.0.profile()
-    }
-    fn writes(&self) -> u64 {
-        self.0.writes()
-    }
-    fn forget_rows(&self) {
-        self.0.forget_rows()
-    }
-    fn keep_rows_in(&self, store: &Arc<crate::store::Store>) {
-        self.0.keep_rows_in(store)
-    }
-    fn history(&self, start: &str) -> anyhow::Result<mail::Changes> {
-        self.0.history(start)
-    }
-    fn wait_for_change(&self, timeout: Duration) -> bool {
-        self.0.wait_for_change(timeout)
-    }
-    fn attachment_flags(
-        &self,
-        view: View,
-        label_id: Option<&str>,
-        ids: &[String],
-        newest_ms: i64,
-    ) -> anyhow::Result<Vec<mail::Attached>> {
-        self.0.attachment_flags(view, label_id, ids, newest_ms)
-    }
-    fn search_count(&self, query: &str) -> anyhow::Result<Option<mail::SearchCount>> {
-        self.0.search_count(query)
-    }
-    fn threads_page(
-        &self,
-        view: View,
-        label_id: Option<&str>,
-        limit: usize,
-        page: Option<&str>,
-    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
-        self.0.threads_page(view, label_id, limit, page)
-    }
-    fn lists_messages(&self) -> bool {
-        self.0.lists_messages()
-    }
-    fn lists_messages_cheaply(&self) -> bool {
-        self.0.lists_messages_cheaply()
-    }
-    fn fill_page(&self) -> usize {
-        self.0.fill_page()
-    }
-    fn messages_page(
-        &self,
-        view: View,
-        label_id: Option<&str>,
-        limit: usize,
-        page: Option<&str>,
-    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
-        self.0.messages_page(view, label_id, limit, page)
-    }
-    fn message_rows(
-        &self,
-        threads: &[String],
-        recipient: bool,
-    ) -> anyhow::Result<Vec<Option<Vec<mail::Summary>>>> {
-        self.0.message_rows(threads, recipient)
-    }
-    fn message(&self, id: &str) -> anyhow::Result<mail::Message> {
-        self.0.message(id)
-    }
-    fn page_after(
-        &self,
-        view: View,
-        label_id: Option<&str>,
-        count: usize,
-    ) -> anyhow::Result<Option<String>> {
-        self.0.page_after(view, label_id, count)
-    }
-    fn summary(&self, id: &str, recipient: bool) -> anyhow::Result<mail::Summary> {
-        self.0.summary(id, recipient)
-    }
-    fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
-        self.0.thread(id)
-    }
-    fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
-        self.0.download(message_id, attachment_id)
-    }
-    fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
-        self.0.change(id, change)
-    }
-    fn draft_for_thread(&self, thread_id: &str) -> anyhow::Result<mail::Draft> {
-        self.0.draft_for_thread(thread_id)
-    }
-    fn draft(&self, id: &str) -> anyhow::Result<mail::Draft> {
-        self.0.draft(id)
-    }
+    fake_provider!();
+
     fn save_draft(
         &self,
         id: Option<&str>,
@@ -356,48 +404,63 @@ impl mail::Provider for ForwardGone {
         Self::refuse(outgoing)?;
         self.0.keep_as_draft(id, outgoing)
     }
-    fn send_saved_draft(&self, id: &str) -> anyhow::Result<()> {
-        self.0.send_saved_draft(id)
-    }
-    fn delete_draft(&self, id: &str) -> anyhow::Result<()> {
-        self.0.delete_draft(id)
-    }
     fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
         Self::refuse(outgoing)?;
         self.0.send_message(outgoing)
     }
-    fn delete_thread(&self, id: &str) -> anyhow::Result<()> {
-        self.0.delete_thread(id)
+}
+
+/// `Fake` as an IMAP account's server files the copies in Sent it kept
+/// (`retry_sent_copies`, which answers `Filing::filed` and counts), and with
+/// `Filing::unanswered` as one whose answer to a saved draft's send never comes
+/// (`mail::MayHaveArrived`). Everything else is the fake's.
+pub(super) struct Filing(pub(super) Arc<Fake>, pub(super) Filed);
+
+#[derive(Default)]
+pub(super) struct Filed {
+    pub(super) filed: Mutex<Option<mail::SentCopy>>,
+    pub(super) retried: std::sync::atomic::AtomicUsize,
+    pub(super) unanswered: std::sync::atomic::AtomicBool,
+    /// Saved drafts asked to be sent.
+    pub(super) sends: std::sync::atomic::AtomicUsize,
+}
+
+impl mail::Provider for Filing {
+    fake_provider!();
+
+    fn save_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.0.save_draft(id, outgoing)
     }
-    fn labels(&self) -> anyhow::Result<Vec<mail::Label>> {
-        self.0.labels()
+    fn send_draft(&self, id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.0.send_draft(id, outgoing)
     }
-    fn create_label(&self, name: &str) -> anyhow::Result<mail::Label> {
-        self.0.create_label(name)
+    fn keep_as_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.0.keep_as_draft(id, outgoing)
     }
-    fn rename_label(&self, id: &str, name: &str) -> anyhow::Result<()> {
-        self.0.rename_label(id, name)
+    fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.0.send_message(outgoing)
     }
-    fn delete_label(&self, id: &str) -> anyhow::Result<()> {
-        self.0.delete_label(id)
+    fn send_saved_with_copy(&self, id: &str) -> anyhow::Result<mail::SentCopy> {
+        use std::sync::atomic::Ordering;
+        self.1.sends.fetch_add(1, Ordering::SeqCst);
+        if self.1.unanswered.load(Ordering::SeqCst) {
+            return Err(anyhow::anyhow!("connection reset").context(mail::MayHaveArrived));
+        }
+        self.0.send_saved_with_copy(id)
     }
-    fn add_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
-        self.0.add_label(id, label_id)
-    }
-    fn remove_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
-        self.0.remove_label(id, label_id)
-    }
-    fn relabel(&self, id: &str, add: &[&str], remove: &[&str]) -> anyhow::Result<()> {
-        self.0.relabel(id, add, remove)
-    }
-    fn counts(&self, label_ids: &[String]) -> HashMap<String, (u32, u32)> {
-        self.0.counts(label_ids)
-    }
-    fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
-        self.0.count_clock()
-    }
-    fn unread_elsewhere(&self) -> anyhow::Result<u32> {
-        self.0.unread_elsewhere()
+    fn retry_sent_copies(&self) -> Option<mail::SentCopy> {
+        self.1
+            .retried
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        *self.1.filed.lock().unwrap()
     }
 }
 
@@ -4324,4 +4387,128 @@ fn a_fill_is_started_off_the_window_and_tended_once_it_runs() {
         n.tend_fills(cx);
         assert!(!n.fills[&account].progress().paused, "no longer busy");
     });
+}
+
+/// Signed in to `fake` as an account of its own servers (IMAP), through `Filing`. Its id.
+fn filing_imap<'a>(
+    app: &'a mut gpui::TestAppContext,
+    fake: &Arc<Fake>,
+) -> (
+    OneApp,
+    Arc<Filing>,
+    String,
+    Entity<Nimbra>,
+    &'a mut gpui::VisualTestContext,
+) {
+    let filing = Arc::new(Filing(fake.clone(), Filed::default()));
+    let (one, nimbra, cx) = signed_in_to(app, &fake.email, filing.clone());
+    let id = nimbra.update(cx, |nimbra, _| {
+        let id = nimbra.account_id.clone();
+        let entry = nimbra.settings.accounts.iter_mut().find(|a| a.id == id);
+        entry.expect("the account shown").servers = Some(imap_servers(&fake.email));
+        id
+    });
+    (one, filing, id, nimbra, cx)
+}
+
+#[test]
+fn an_imap_account_files_its_kept_copies_after_a_check_and_when_sent_opens() {
+    use std::sync::atomic::Ordering;
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, filing, id, nimbra, cx) = filing_imap(&mut app, &fake);
+    let retried = || filing.1.retried.load(Ordering::SeqCst);
+    // A mail check that got through files them, then not again for a while.
+    let before = retried();
+    nimbra.update(cx, |nimbra, cx| nimbra.feed_checked(&id, None, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 1);
+    nimbra.update(cx, |nimbra, cx| nimbra.feed_checked(&id, None, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 1, "a check soon after leaves them");
+    // Opening Sent files them now: there were none.
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Sent, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 2);
+    let sent = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| {
+            let rows = nimbra.visible().into_iter();
+            rows.filter_map(|row| nimbra.mails[row].id.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    assert!(sent(cx).is_empty());
+    // One is filed now (the server's change feed tells of it): Sent, on screen, is listed
+    // again and shows it.
+    fake.add(Fake::thread("t1", &["SENT"], 1_000));
+    fake.changes.lock().unwrap().threads = vec!["t1".to_string()];
+    *filing.1.filed.lock().unwrap() = Some(mail::SentCopy::Confirmed);
+    nimbra.update(cx, |nimbra, cx| nimbra.file_kept_copies(&id, false, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 3);
+    assert_eq!(sent(cx), ["t1"]);
+}
+
+#[test]
+fn a_scheduled_message_whose_answer_never_came_stays_in_drafts_and_is_not_sent_again() {
+    use std::sync::atomic::Ordering;
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, filing, _id, nimbra, cx) = filing_imap(&mut app, &fake);
+    let outgoing = mail::Outgoing {
+        to: "mira@example.com".into(),
+        subject: "Lunch".into(),
+        body: "See you at noon".into(),
+        ..Default::default()
+    };
+    let draft = mail::Provider::save_draft(&*fake, None, &outgoing).expect("saved");
+    filing.1.unanswered.store(true, Ordering::SeqCst);
+    nimbra.update(cx, |nimbra, cx| {
+        let store = nimbra.store.clone().expect("its store");
+        let item = Scheduled {
+            draft_id: draft.id.clone(),
+            at_ms: chrono::Utc::now().timestamp_millis() - 1_000,
+            subject: "Lunch".into(),
+            account: None,
+        };
+        scheduled::add(&store, item).expect("scheduled");
+        nimbra.read_scheduled(true, cx);
+    });
+    cx.run_until_parked();
+    let told = super::outgoing::maybe_sent_notice("Lunch");
+    let (notice, must_show, left) = nimbra.read_with(cx, |nimbra, _| {
+        let left = scheduled::list(nimbra.store.as_ref().expect("its store"));
+        (nimbra.notice.clone(), nimbra.must_show.clone(), left.len())
+    });
+    assert_eq!(notice, Some(told.clone()));
+    assert_eq!(must_show, Some(told), "said until it is seen");
+    assert_eq!(left, 0, "off the schedule");
+    assert!(
+        fake.drafts.lock().unwrap().contains_key(&draft.id),
+        "in Drafts"
+    );
+    // The server answers again: it is never sent by itself.
+    filing.1.unanswered.store(false, Ordering::SeqCst);
+    wait(cx, Duration::from_secs(45));
+    assert_eq!(filing.1.sends.load(Ordering::SeqCst), 1);
+    assert!(sent(&fake).is_empty());
+}
+
+#[test]
+fn a_sent_message_whose_copy_is_kept_on_this_device_says_so() {
+    let fake = Fake::new("me@example.com");
+    fake.sent_copy_missing
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    cx.simulate_keystrokes("secondary-enter");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&fake), mira());
+    let notice = nimbra.read_with(cx, |nimbra, _| nimbra.notice.clone());
+    let said =
+        super::outgoing::with_copy_note(t!("sending-sent"), Some(mail::SentCopy::SavedLocally));
+    assert_eq!(notice, Some(said));
+    assert!(notice.is_some_and(|n| n.contains(t!("sending-copy-later").as_ref())));
 }

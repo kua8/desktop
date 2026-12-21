@@ -6,8 +6,12 @@ use super::*;
 
 use super::composer::now_ms;
 use crate::data::{Earlier, Header};
-use crate::outbox::{self, CaughtUp, Stuck, TRIES, catch_up, with_caught_up};
+use crate::outbox::{self, CaughtUp, Stuck, TRIES, catch_up, catch_up_with_report, with_caught_up};
 use std::{cell::Cell, rc::Rc};
+
+/// How often a mail check files the copies in Sent an IMAP account kept, at most
+/// (`file_kept_copies`).
+const FILE_COPIES_EVERY: Duration = Duration::from_secs(5 * 60);
 
 /// Send, while From is changing and the files are still being read from the old account.
 fn moving_attachments() -> SharedString {
@@ -23,6 +27,36 @@ pub(super) fn set_aside_notice(count: usize) -> String {
 /// it is sent from this Mac, so Nimbra has to be open then.
 pub(super) fn scheduled_notice(when: &str) -> String {
     t!("scheduling-notice", when = when).to_string()
+}
+
+/// A scheduled message whose server never answered (`SendReport::Unknown`): it may have
+/// gone, so it is not sent again by itself and stays in Drafts. `subject`: shortened.
+pub(super) fn maybe_sent_notice(subject: &str) -> SharedString {
+    let why = t!("sending-maybe-sent", subject = subject);
+    t!("sending-why-in-drafts", why = why)
+}
+
+/// `said` (that mail went), and what became of its copy in Sent when it is not there yet:
+/// kept on this device to be filed later, or not confirmed. Nothing more where the provider
+/// files it (Gmail, Microsoft, JMAP) or the copy is there.
+pub(super) fn with_copy_note(
+    said: impl Into<SharedString>,
+    copy: Option<mail::SentCopy>,
+) -> SharedString {
+    let said = said.into();
+    match copy_note(copy) {
+        Some(note) => format!("{said} {note}").into(),
+        None => said,
+    }
+}
+
+/// The note `with_copy_note` adds, if any.
+fn copy_note(copy: Option<mail::SentCopy>) -> Option<SharedString> {
+    match copy? {
+        mail::SentCopy::SavedLocally => Some(t!("sending-copy-later")),
+        mail::SentCopy::Unconfirmed => Some(t!("sending-copy-unconfirmed")),
+        mail::SentCopy::ProviderManaged | mail::SentCopy::Confirmed => None,
+    }
 }
 
 impl Nimbra {
@@ -278,8 +312,16 @@ impl Nimbra {
                 };
                 let (result, stuck) = cx
                     .background_executor()
-                    .spawn(async move { (catch_up(&*client, &changes, &queue, &mut stuck), stuck) })
+                    .spawn(async move {
+                        let result = catch_up_with_report(&*client, &changes, &queue, &mut stuck);
+                        (result, stuck)
+                    })
                     .await;
+                // What became of the copies in Sent of the messages that went, apart.
+                let (result, copy) = match result {
+                    Ok((done, copy)) => (Ok(done), copy),
+                    Err(error) => (Err(error), None),
+                };
                 let done = this.update(cx, |this, cx| {
                     // First, and whoever is shown by now.
                     this.catching_up.remove(&account);
@@ -300,6 +342,8 @@ impl Nimbra {
                         Ok(CaughtUp { changes, set_aside, sent, kept }) => {
                             if this.outbox.changes.is_empty() && this.waiting_mail().next().is_none() {
                                 let was_offline = std::mem::take(&mut this.offline);
+                                // Said of the messages that went, not after one that did not.
+                                let copy = copy.filter(|_| kept.is_empty());
                                 this.stop_retrying();
                                 eprintln!("nimbra: back online ({changes} changes, {sent} messages caught up)");
                                 if was_offline {
@@ -308,9 +352,10 @@ impl Nimbra {
                                     if this.queue_open(cx) && this.queue_rows().now.is_empty() {
                                         this.close_menu_window(cx);
                                     }
-                                    this.tell(back_online_notice(sent, set_aside, &kept));
+                                    let said = back_online_notice(sent, set_aside, &kept);
+                                    this.tell(with_copy_note(said, copy));
                                 } else if let Some(said) = busy_over_notice(sent, set_aside, &kept) {
-                                    this.tell(said);
+                                    this.tell(with_copy_note(said, copy));
                                 }
                                 this.refresh(cx);
                                 cx.notify();
@@ -389,7 +434,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let mut taken = Some(taken);
-                    sender.send_then(move || {
+                    sender.send_with_copy(move || {
                         if let Some(taken) = taken.take() {
                             let _ = taken.send(());
                         }
@@ -401,6 +446,56 @@ impl Nimbra {
             };
             this.update(cx, |this, cx| this.send_ended(job, result, said.get(), cx))
                 .ok();
+        })
+        .detach();
+    }
+
+    /// Files in Sent the copies `account` kept of messages it sent (an IMAP account whose
+    /// server could not file them then), never sending one again, and lists Sent again when
+    /// there were some. `checked`: after a mail check, so at most every `FILE_COPIES_EVERY`;
+    /// otherwise Sent was opened or reloaded, and it is now.
+    pub(super) fn file_kept_copies(
+        &mut self,
+        account: &str,
+        checked: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_demo() || self.kind_of(account) != Some(AccountKind::Imap) {
+            return; // Gmail, Microsoft and JMAP file their own
+        }
+        let Some(client) = self.client_for(Some(account)) else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        let recent = self
+            .copies_tried
+            .get(account)
+            .is_some_and(|at| now.duration_since(*at) < FILE_COPIES_EVERY);
+        // One at a time per account.
+        if (checked && recent) || !self.filing_copies.insert(account.to_string()) {
+            return;
+        }
+        self.copies_tried.insert(account.to_string(), now);
+        let account = account.to_string();
+        cx.spawn(async move |this, cx| {
+            // Goes to the network, when there are copies.
+            let filed = cx
+                .background_executor()
+                .spawn(async move { client.retry_sent_copies() })
+                .await;
+            this.update(cx, |this, cx| {
+                this.filing_copies.remove(&account);
+                if filed.is_none() {
+                    return;
+                }
+                let shown = this.mailbox.is_every() || account == this.account_id;
+                if this.mailbox.base() == View::Sent && shown {
+                    this.refresh(cx);
+                } else {
+                    this.refresh_sent(account, cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -478,7 +573,7 @@ impl Nimbra {
     fn send_ended(
         &mut self,
         job: Arc<Job>,
-        result: anyhow::Result<()>,
+        result: anyhow::Result<mail::SentCopy>,
         said: bool,
         cx: &mut Context<Self>,
     ) {
@@ -490,7 +585,7 @@ impl Nimbra {
             .iter()
             .position(|(_, c)| Some(c.serial) == serial);
         let error = match result {
-            Ok(()) => {
+            Ok(copy) => {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
                 let mut answered = None;
                 let mut conversation = None;
@@ -527,13 +622,16 @@ impl Nimbra {
                 {
                     self.reload_sent_in(&job.account, &thread, cx);
                 }
-                match serial {
-                    // Its sending pill said it already, when the server took it.
-                    Some(_) if said => {}
-                    // Its sending pill says it, if it's still there.
-                    Some(serial) if self.show_sent(serial, cx) => {}
-                    Some(_) => self.notice = Some(t!("sending-sent")),
-                    None => self.notice = Some(t!("sending-sent-waiting", subject = subject)),
+                // Its sending pill says "Sent" (since the server took it, or now, if it's
+                // still there). A notice says it otherwise, or when its copy is not in Sent
+                // yet (an IMAP account files it later).
+                let pill = serial.is_some_and(|serial| said || self.show_sent(serial, cx));
+                if !pill || copy_note(Some(copy)).is_some() {
+                    let sent = match serial {
+                        Some(_) => t!("sending-sent"),
+                        None => t!("sending-sent-waiting", subject = subject),
+                    };
+                    self.notice = Some(with_copy_note(sent, Some(copy)));
                 }
                 // Settings › Composing: the conversation it answers is done now.
                 if self.settings.done_after_answer
@@ -1242,7 +1340,7 @@ impl Nimbra {
                     .background_executor()
                     .spawn(async move {
                         let _working = working;
-                        scheduled::send(&store, &*client, &id)
+                        scheduled::send_with_report(&store, &*client, &id)
                     })
                     .await;
                 this.update(cx, |this, cx| {
@@ -1252,13 +1350,19 @@ impl Nimbra {
                         this.read_scheduled(false, cx);
                     }
                     let subject = short(&item.subject, 40);
+                    let outcome = outcome.filter(|outcome| *outcome != SendReport::NotSaved);
                     match &outcome {
-                        Some(Outcome::Sent) => {
+                        Some(SendReport::Sent(_)) => {
                             this.notice = Some(t!("scheduling-sent", subject = &subject));
                         }
-                        Some(Outcome::Gone) => this.tell(t!("scheduling-gone", subject = subject)),
-                        // Offline and the like: tried again on the next check.
-                        None => {}
+                        Some(SendReport::Gone) => {
+                            this.tell(t!("scheduling-gone", subject = subject))
+                        }
+                        // Never sent again by itself: it is in Drafts, off the schedule.
+                        Some(SendReport::Unknown) => this.tell(maybe_sent_notice(&subject)),
+                        // Offline and the like (or not marked as on its way): tried again
+                        // on the next check.
+                        Some(SendReport::NotSaved) | None => {}
                     }
                     if outcome.is_some() && matches!(this.mailbox.base(), View::Sent | View::Drafts)
                     {

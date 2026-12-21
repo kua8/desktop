@@ -526,17 +526,24 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    scheduled::send(&store, &*client, &id)
+                    scheduled::send_with_report(&store, &*client, &id)
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.sending_scheduled.remove(&w.item.draft_id);
+                let outcome = outcome.filter(|outcome| *outcome != SendReport::NotSaved);
                 match outcome {
-                    Some(Outcome::Sent) => {
+                    Some(SendReport::Sent(_)) => {
                         this.notice = Some(t!("scheduling-sent-now", subject = &subject))
                     }
-                    Some(Outcome::Gone) => this.tell(t!("scheduling-gone", subject = &subject)),
-                    None => this.tell(t!("scheduling-not-sent", subject = &subject)),
+                    Some(SendReport::Gone) => this.tell(t!("scheduling-gone", subject = &subject)),
+                    // Never sent again by itself: it is in Drafts, off the schedule.
+                    Some(SendReport::Unknown) => {
+                        this.tell(super::outgoing::maybe_sent_notice(&subject))
+                    }
+                    Some(SendReport::NotSaved) | None => {
+                        this.tell(t!("scheduling-not-sent", subject = &subject))
+                    }
                 }
                 this.reread_scheduled(cx);
                 if outcome.is_some() {
