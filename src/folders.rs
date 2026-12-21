@@ -39,7 +39,8 @@ fn portable() -> Option<PathBuf> {
 }
 
 /// Whether this is a portable copy (`portable_root`): only ever on Windows, and never the
-/// tests' copy.
+/// tests' copy. Only Windows asks.
+#[cfg(target_os = "windows")]
 pub fn is_portable() -> bool {
     #[cfg(all(not(test), target_os = "windows"))]
     return portable().is_some();
