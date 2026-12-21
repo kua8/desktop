@@ -296,6 +296,10 @@ fn recipient_pill(t: &Theme, face: AnyElement, address: &str) -> Div {
     div()
         .flex()
         .items_center()
+        // Never wider than its field's room: a long address ends in … rather than running
+        // under what sits beside the field (Reply, Cc Bcc).
+        .max_w_full()
+        .min_w(dp(0.))
         .gap(dp(4.))
         .pl(dp(2.))
         .pr(dp(3.))
@@ -307,8 +311,15 @@ fn recipient_pill(t: &Theme, face: AnyElement, address: &str) -> Div {
         // Its own colour: its card, dragged over everything, has no field to take it from.
         .text_color(t.text)
         .text_size(dp(13.))
-        .child(div().mr(dp(1.)).child(face))
-        .child(short(address, 34))
+        .child(div().flex_none().mr(dp(1.)).child(face))
+        .child(
+            div()
+                .min_w(dp(0.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(short(address, 34)),
+        )
 }
 
 /// Moves `address` from recipient slot `from` to `to` (0 To, 1 Cc, 2 Bcc), before the
@@ -5131,6 +5142,7 @@ impl Nimbra {
                     let accent = t.violet;
                     recipient_pill(t, face(), address)
                         .id(("recipient", slot * 1000 + i))
+                        .debug_selector(move || format!("recipient-{slot}-{i}"))
                         .relative()
                         .on_drag(dragged, |dragged, grab, window, cx| {
                             crate::glide::start(dragged, grab, window, cx)
@@ -5188,6 +5200,7 @@ impl Nimbra {
                             div()
                                 .id(("remove-recipient", slot * 1000 + i))
                                 .flex()
+                                .flex_none()
                                 .items_center()
                                 .justify_center()
                                 .size(dp(16.))
@@ -5261,6 +5274,7 @@ impl Nimbra {
             let (name, label) = answer_label(kind);
             div()
                 .id("reply-kind")
+                .debug_selector(|| "reply-kind".into())
                 // A Tab stop, as "Cc Bcc" is: Space or Return opens its menu.
                 .key_context("ComposePill")
                 .track_focus(&composer.answer_pill)

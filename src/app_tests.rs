@@ -3924,3 +3924,36 @@ fn a_colour_picked_for_a_senders_avatar_colours_their_initials_until_taken_back(
     );
     assert_eq!(tone(&nimbra, cx), automatic);
 }
+
+#[test]
+fn a_long_address_in_to_never_runs_under_reply_and_cc_bcc() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    // A narrow window: the To field has little room beside Reply and Cc Bcc.
+    cx.simulate_resize(gpui::size(px(900.), px(700.)));
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    // As GitHub's notifications are from: one long address.
+    nimbra.update(cx, |n, cx| {
+        n.mails[n.selected].header.from = mail::Person {
+            name: String::new(),
+            address: "reply+abt6qygzythrogzxgvd3fxtlt5gyexampleexample@reply.github.com"
+                .to_string(),
+        };
+        cx.notify();
+    });
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    let pill = cx.debug_bounds("recipient-0-0").expect("the To pill");
+    let switch = cx.debug_bounds("reply-kind").expect("the Reply switch");
+    assert!(
+        pill.right() <= switch.left(),
+        "the pill ({:?}) ends before the switch ({:?})",
+        pill.right(),
+        switch.left()
+    );
+}
