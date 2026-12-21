@@ -3742,6 +3742,34 @@ fn an_untouched_reply_gives_way_to_another_without_draft_saved_or_undo() {
 }
 
 #[test]
+fn with_compose_in_window_on_new_messages_and_replies_open_in_their_own_window() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    nimbra.update(cx, |n, _| n.settings.compose_in_window = true);
+    let own = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.compose_host.filter(|_| n.compose_detached))
+    };
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::New, cx));
+    cx.run_until_parked();
+    let first = own(&nimbra, cx).expect("a new message in a window of its own");
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t2", cx), "t2 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    let second = own(&nimbra, cx).expect("a reply in a window of its own");
+    assert_ne!(first, second, "a window of its own each time");
+    let to = nimbra.update(cx, |n, cx| {
+        n.on_desk(Some(second), cx, |n, cx| {
+            n.compose.as_ref().map(|c| c.recipients(Field::To, cx))
+        })
+    });
+    assert_eq!(to.as_deref(), Some("t2@example.com"));
+}
+
+#[test]
 fn cmd_n_in_a_composers_own_window_writes_the_new_message_in_the_main_window() {
     let fake = Fake::new("me@example.com");
     let mut app = gpui::TestAppContext::single();

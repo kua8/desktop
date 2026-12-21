@@ -777,3 +777,4 @@ settings-smime-expired = 此憑證已過期。
 settings-smime-keychain = 無法將憑證儲存到{ -secrets }。
 settings-attachment-reminder = 附件提醒
 settings-attachment-reminder-detail = 傳送前，如果郵件提到附件卻沒有附件，會先詢問。
+settings-compose-in-window = 在新視窗中打開新郵件和回覆

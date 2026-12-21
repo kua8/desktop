@@ -796,3 +796,4 @@ settings-smime-keychain = Impossibile salvare il certificato { $os ->
     }.
 settings-attachment-reminder = Promemoria allegati
 settings-attachment-reminder-detail = Prima dell’invio, chiede conferma se il messaggio cita un allegato ma non ne ha.
+settings-compose-in-window = Apri i nuovi messaggi e le risposte in una nuova finestra

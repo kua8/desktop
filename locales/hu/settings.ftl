@@ -789,3 +789,4 @@ settings-smime-keychain = A tanúsítványt nem sikerült menteni { $os ->
     }.
 settings-attachment-reminder = Csatolmány-emlékeztető
 settings-attachment-reminder-detail = Küldés előtt rákérdez, ha az üzenet csatolmányt említ, de nincs benne.
+settings-compose-in-window = Új üzenetek és válaszok megnyitása új ablakban

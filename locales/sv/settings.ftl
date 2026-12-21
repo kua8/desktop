@@ -781,3 +781,4 @@ settings-smime-expired = Certifikatet har gått ut.
 settings-smime-keychain = Certifikatet kunde inte sparas i { -secrets }.
 settings-attachment-reminder = Påminnelse om bilaga
 settings-attachment-reminder-detail = Frågar innan du skickar om meddelandet nämner en bilaga men saknar en.
+settings-compose-in-window = Öppna nya meddelanden och svar i ett nytt fönster

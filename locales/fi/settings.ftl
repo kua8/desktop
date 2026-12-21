@@ -789,3 +789,4 @@ settings-smime-keychain = Varmennetta ei voitu tallentaa { $os ->
     }.
 settings-attachment-reminder = Liitemuistutus
 settings-attachment-reminder-detail = Kysyy ennen lähettämistä, jos viesti mainitsee liitteen mutta siinä ei ole sitä.
+settings-compose-in-window = Avaa uudet viestit ja vastaukset uudessa ikkunassa

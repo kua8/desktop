@@ -806,3 +806,4 @@ settings-smime-expired = Ten certyfikat wygasł.
 settings-smime-keychain = Nie udało się zapisać certyfikatu do { -secrets }.
 settings-attachment-reminder = Przypomnienie o załączniku
 settings-attachment-reminder-detail = Przed wysłaniem pyta, gdy wiadomość wspomina o załączniku, ale go nie ma.
+settings-compose-in-window = Otwieraj nowe wiadomości i odpowiedzi w nowym oknie

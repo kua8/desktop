@@ -791,3 +791,4 @@ settings-smime-expired = Acest certificat a expirat.
 settings-smime-keychain = Certificatul nu a putut fi salvat în { -secrets }.
 settings-attachment-reminder = Memento pentru atașamente
 settings-attachment-reminder-detail = Înainte de trimitere, întreabă când mesajul pomenește un atașament, dar nu are.
+settings-compose-in-window = Deschide mesajele noi și răspunsurile într-o fereastră nouă

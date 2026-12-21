@@ -781,3 +781,4 @@ settings-smime-expired = Bu sertifikanın süresi doldu.
 settings-smime-keychain = Sertifika { -secrets } içine kaydedilemedi.
 settings-attachment-reminder = Ek anımsatıcısı
 settings-attachment-reminder-detail = Göndermeden önce, ileti bir ekten bahsedip ek içermediğinde sorar.
+settings-compose-in-window = Yeni iletileri ve yanıtları yeni bir pencerede aç

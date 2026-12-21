@@ -863,3 +863,4 @@ settings-smime-keychain = Certifikát se nepodařilo uložit { $os ->
     }.
 settings-attachment-reminder = Připomínka přílohy
 settings-attachment-reminder-detail = Před odesláním se zeptá, když zpráva zmiňuje přílohu, ale žádnou nemá.
+settings-compose-in-window = Otevírat nové zprávy a odpovědi v novém okně

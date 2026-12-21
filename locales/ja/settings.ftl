@@ -771,3 +771,4 @@ settings-smime-expired = この証明書は有効期限が切れています。
 settings-smime-keychain = 証明書を{ -secrets }に保存できませんでした。
 settings-attachment-reminder = 添付ファイルのリマインダー
 settings-attachment-reminder-detail = 送信前に、本文で添付に触れているのに添付がない場合に確認します。
+settings-compose-in-window = 新規メッセージと返信を新しいウインドウで開く

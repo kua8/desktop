@@ -771,3 +771,4 @@ settings-smime-expired = 이 인증서는 만료되었습니다.
 settings-smime-keychain = 인증서를 { -secrets }에 저장할 수 없습니다.
 settings-attachment-reminder = 첨부 파일 알림
 settings-attachment-reminder-detail = 보내기 전에 메시지에서 첨부를 언급했는데 첨부 파일이 없으면 확인합니다.
+settings-compose-in-window = 새 메시지와 답장을 새 창에서 열기

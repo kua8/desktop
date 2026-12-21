@@ -784,3 +784,4 @@ settings-smime-expired = Kjo certifikatë ka skaduar.
 settings-smime-keychain = Certifikata nuk mund të ruhej te { -secrets }.
 settings-attachment-reminder = Kujtues për bashkëngjitje
 settings-attachment-reminder-detail = Para dërgimit, pyet kur mesazhi përmend një bashkëngjitje, por nuk ka asnjë.
+settings-compose-in-window = Hapi mesazhet e reja dhe përgjigjet në një dritare të re

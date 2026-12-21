@@ -781,3 +781,4 @@ settings-smime-expired = Dit certificaat is verlopen.
 settings-smime-keychain = Het certificaat kon niet in { -secrets } worden bewaard.
 settings-attachment-reminder = Bijlageherinnering
 settings-attachment-reminder-detail = Vraagt voor het verzenden of je een bijlage noemt maar er geen hebt.
+settings-compose-in-window = Nieuwe berichten en antwoorden in een nieuw venster openen

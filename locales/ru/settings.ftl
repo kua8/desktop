@@ -810,3 +810,4 @@ settings-smime-keychain = Не удалось сохранить сертифи�
     }.
 settings-attachment-reminder = Напоминание о вложении
 settings-attachment-reminder-detail = Перед отправкой спрашивает, если письмо упоминает вложение, но его нет.
+settings-compose-in-window = Открывать новые письма и ответы в новом окне

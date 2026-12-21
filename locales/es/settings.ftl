@@ -781,3 +781,4 @@ settings-smime-expired = Este certificado ha caducado.
 settings-smime-keychain = No se pudo guardar el certificado en { -secrets }.
 settings-attachment-reminder = Recordatorio de adjuntos
 settings-attachment-reminder-detail = Antes de enviar, pregunta si el mensaje menciona un adjunto pero no tiene ninguno.
+settings-compose-in-window = Abrir los mensajes nuevos y las respuestas en una ventana nueva

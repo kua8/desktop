@@ -5706,11 +5706,12 @@ impl SettingsWindow {
 
     fn composing(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (undo, quote, done, remind) = (
+        let (undo, quote, done, remind, own_window) = (
             n.settings.undo_send,
             n.settings.quote_replies,
             n.settings.done_after_answer,
             n.settings.attachment_reminder,
+            n.settings.compose_in_window,
         );
         let undo_label = setting!(
             Composing,
@@ -5777,7 +5778,19 @@ impl SettingsWindow {
             cx,
             |n| n.settings.attachment_reminder = !n.settings.attachment_reminder,
         );
-        let mut rows = vec![undo_row, quote_row, done_row, remind_row];
+        let window_row = self.toggle(
+            t,
+            setting!(
+                Composing,
+                "compose-in-window",
+                "settings-compose-in-window",
+                keywords = ["window", "pop out", "detach"]
+            ),
+            own_window,
+            cx,
+            |n| n.settings.compose_in_window = !n.settings.compose_in_window,
+        );
+        let mut rows = vec![undo_row, quote_row, done_row, remind_row, window_row];
         // With several accounts: the one All inboxes and links from other apps write from.
         let n = self.owner.read(cx);
         if n.settings.on_accounts().count() >= 2

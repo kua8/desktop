@@ -781,3 +781,4 @@ settings-smime-expired = Dieses Zertifikat ist abgelaufen.
 settings-smime-keychain = Das Zertifikat konnte nicht in { -secrets } gespeichert werden.
 settings-attachment-reminder = Anhang-Erinnerung
 settings-attachment-reminder-detail = Fragt vor dem Senden nach, wenn die Nachricht einen Anhang erwähnt, aber keinen hat.
+settings-compose-in-window = Neue Nachrichten und Antworten in einem neuen Fenster öffnen

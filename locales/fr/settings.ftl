@@ -781,3 +781,4 @@ settings-smime-expired = Ce certificat a expiré.
 settings-smime-keychain = Le certificat n’a pas pu être enregistré dans { -secrets }.
 settings-attachment-reminder = Rappel de pièce jointe
 settings-attachment-reminder-detail = Avant l’envoi, demande confirmation si le message mentionne une pièce jointe sans en avoir.
+settings-compose-in-window = Ouvrir les nouveaux messages et les réponses dans une nouvelle fenêtre
