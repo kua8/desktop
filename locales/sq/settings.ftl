@@ -439,6 +439,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Më njofto për postë të re
 settings-mute-new-mail = Hesht njoftimet për mesazhet e reja
+settings-mute-spaces = Hesht hapësirat
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Çaktivizuar për Nimbra te { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -481,6 +482,7 @@ settings-notification-pictures = Shfaq fotot e dërguesve
 settings-notification-buttons = Butonat e njoftimeve
 settings-badge = Numëruesi në ikonën e aplikacionit
 settings-badge-counts = Çfarë numërohet
+settings-badge-spaces = Hapësirat në numërues
 
 # Settings › Privacy & Security
 

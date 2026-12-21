@@ -463,6 +463,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Upozorňovat na novou poštu
 settings-mute-new-mail = Ztlumit oznámení o nové poště
+settings-mute-spaces = Ztlumit prostory
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Pro Nimbru vypnuto v: { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -505,6 +506,7 @@ settings-notification-pictures = Zobrazovat obrázky odesílatelů
 settings-notification-buttons = Tlačítka oznámení
 settings-badge = Odznak na ikoně aplikace
 settings-badge-counts = Počty v odznaku
+settings-badge-spaces = Prostory v odznaku
 
 # Settings › Privacy & Security
 

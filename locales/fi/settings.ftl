@@ -436,6 +436,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Ilmoita uusista viesteistä
 settings-mute-new-mail = Mykistä uusien viestien ilmoitukset
+settings-mute-spaces = Mykistä tilat
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Poistettu käytöstä Nimbralta { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +479,7 @@ settings-notification-pictures = Näytä lähettäjien kuvat
 settings-notification-buttons = Ilmoitusten painikkeet
 settings-badge = Merkki sovelluksen kuvakkeessa
 settings-badge-counts = Merkin lukumäärä
+settings-badge-spaces = Tilat merkissä
 
 # Settings › Privacy & Security
 

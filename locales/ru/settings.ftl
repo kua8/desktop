@@ -447,6 +447,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Уведомлять о новой почте
 settings-mute-new-mail = Отключить уведомления о новых письмах
+settings-mute-spaces = Пространства без звука
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Отключено для Nimbra { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -489,6 +490,7 @@ settings-notification-pictures = Показывать фото отправит�
 settings-notification-buttons = Кнопки уведомлений
 settings-badge = Наклейка на значке приложения
 settings-badge-counts = Число на наклейке
+settings-badge-spaces = Пространства на наклейке
 
 # Settings › Privacy & Security
 

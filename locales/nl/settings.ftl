@@ -436,6 +436,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Meld nieuwe e-mail
 settings-mute-new-mail = Meldingen voor nieuwe e-mail dempen
+settings-mute-spaces = Ruimtes dempen
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Uitgeschakeld voor Nimbra in { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +479,7 @@ settings-notification-pictures = Toon foto’s van afzenders
 settings-notification-buttons = Knoppen in meldingen
 settings-badge = Badge op appsymbool
 settings-badge-counts = Aantal in badge
+settings-badge-spaces = Ruimtes in de badge
 
 # Settings › Privacy & Security
 

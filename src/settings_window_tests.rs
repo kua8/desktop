@@ -1557,3 +1557,63 @@ fn a_folder_picked_comes_back_with_a_backup_and_a_launch() {
         Some("Old mail")
     );
 }
+
+#[test]
+fn notifications_mutes_a_space_and_keeps_one_off_the_badge() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, _| n.settings.dock_badge = true);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.tab = Tab::Notifications;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    scx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(2400.)));
+    settle(&mut scx, 2);
+    let click = |scx: &mut VisualTestContext, what: &str| {
+        let at = bounds_of(scx, what.to_string()).center();
+        scx.simulate_click(at, gpui::Modifiers::none());
+        settle(scx, 1);
+    };
+    // Spaces in their order: Home, then Work. Work off the badge, Home muted.
+    click(&mut scx, "badge-space-1");
+    click(&mut scx, "mute-space-0");
+    nimbra.read_with(&scx, |n, _| {
+        assert!(n.settings.unbadged_spaces.contains(&work));
+        assert!(!n.settings.muted_spaces.contains(&work));
+        assert!(n.settings.muted_spaces.contains(&home));
+        assert!(!n.settings.unbadged_spaces.contains(&home));
+    });
+    // Muted, Home's badge switch is inert: a click changes nothing.
+    click(&mut scx, "badge-space-0");
+    nimbra.read_with(&scx, |n, _| {
+        assert!(!n.settings.unbadged_spaces.contains(&home))
+    });
+    // And back.
+    click(&mut scx, "badge-space-1");
+    click(&mut scx, "mute-space-0");
+    nimbra.read_with(&scx, |n, _| {
+        assert!(n.settings.unbadged_spaces.is_empty());
+        assert!(n.settings.muted_spaces.is_empty());
+    });
+}
+
+#[test]
+fn notifications_lists_no_spaces_without_them() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _nimbra, settings, mut scx) = no_spaces_page(&mut app);
+    settings
+        .update(&mut scx, |s, _, cx| {
+            s.tab = Tab::Notifications;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("mute-space-0").is_none());
+    assert!(scx.debug_bounds("badge-space-0").is_none());
+}

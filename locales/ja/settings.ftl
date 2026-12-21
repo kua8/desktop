@@ -431,6 +431,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = 新着メールを通知
 settings-mute-new-mail = 新着メールの通知をミュート
+settings-mute-spaces = スペースをミュート
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings }でNimbraの通知がオフになっています。
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -473,6 +474,7 @@ settings-notification-pictures = 送信者の画像を表示
 settings-notification-buttons = 通知のボタン
 settings-badge = アプリアイコンにバッジを表示
 settings-badge-counts = バッジの数
+settings-badge-spaces = バッジに含めるスペース
 
 # Settings › Privacy & Security
 

@@ -440,6 +440,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Avvisami della nuova posta
 settings-mute-new-mail = Silenzia le notifiche dei nuovi messaggi
+settings-mute-spaces = Silenzia gli spazi
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Disattivate per Nimbra { $os ->
         [linux] nelle impostazioni di notifica del desktop
@@ -485,6 +486,7 @@ settings-notification-pictures = Mostra le immagini dei mittenti
 settings-notification-buttons = Pulsanti delle notifiche
 settings-badge = Badge sull’icona dell’app
 settings-badge-counts = Conteggio del badge
+settings-badge-spaces = Spazi nel badge
 
 # Settings › Privacy & Security
 

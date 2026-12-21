@@ -436,6 +436,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Értesítés új levelekről
 settings-mute-new-mail = Új levelek értesítéseinek némítása
+settings-mute-spaces = Terek némítása
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = A Nimbra számára kikapcsolva itt: { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +479,7 @@ settings-notification-pictures = Feladók képeinek mutatása
 settings-notification-buttons = Értesítések gombjai
 settings-badge = Jelvény az alkalmazásikonon
 settings-badge-counts = A jelvény számlálója
+settings-badge-spaces = Terek a jelvényen
 
 # Settings › Privacy & Security
 

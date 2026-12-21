@@ -538,6 +538,15 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Keeps a Space's unread off the Dock badge, or counts it again. Its new mail still
+    /// notifies (`Settings::badges_account`); the badge follows at once (`watch_system`).
+    pub(super) fn toggle_space_badge(&mut self, id: &str, cx: &mut Context<Self>) {
+        let hidden = self.settings.unbadged_spaces.contains(id);
+        self.settings.hide_space_from_badge(id, !hidden);
+        self.save_settings(cx);
+        cx.notify();
+    }
+
     /// Deletes a Space: its accounts go to the first one left (nothing of theirs is deleted).
     /// Down to one Space, there are none any more and the switcher goes.
     pub(super) fn delete_space(&mut self, id: &str, cx: &mut Context<Self>) {

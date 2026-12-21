@@ -441,6 +441,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Notifică-mă despre mesajele noi
 settings-mute-new-mail = Dezactivează notificările pentru mesaje noi
+settings-mute-spaces = Spații fără sunet
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Dezactivat pentru Nimbra în { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -483,6 +484,7 @@ settings-notification-pictures = Afișează pozele expeditorilor
 settings-notification-buttons = Butoanele notificărilor
 settings-badge = Insignă pe pictograma aplicației
 settings-badge-counts = Numărul din insignă
+settings-badge-spaces = Spații în insignă
 
 # Settings › Privacy & Security
 

@@ -451,6 +451,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Powiadamiaj o nowej poczcie
 settings-mute-new-mail = Wycisz powiadomienia o nowych wiadomościach
+settings-mute-spaces = Wycisz przestrzenie
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Wyłączone dla Nimbry w { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -493,6 +494,7 @@ settings-notification-pictures = Pokazuj zdjęcia nadawców
 settings-notification-buttons = Przyciski powiadomień
 settings-badge = Plakietka na ikonie aplikacji
 settings-badge-counts = Liczby na plakietce
+settings-badge-spaces = Przestrzenie na plakietce
 
 # Settings › Privacy & Security
 

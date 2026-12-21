@@ -436,6 +436,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Varsle meg om ny e-post
 settings-mute-new-mail = Slå av varsler om ny e-post
+settings-mute-spaces = Demp områder
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Slått av for Nimbra i { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +479,7 @@ settings-notification-pictures = Vis avsenderbilder
 settings-notification-buttons = Knapper i varsler
 settings-badge = Merke på appsymbolet
 settings-badge-counts = Tall i merket
+settings-badge-spaces = Områder i merket
 
 # Settings › Privacy & Security
 

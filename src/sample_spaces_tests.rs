@@ -319,7 +319,7 @@ fn a_muted_spaces_arrival_tells_nothing_while_the_same_mail_elsewhere_notifies()
         let unmuted: u32 = n
             .settings
             .on_accounts()
-            .filter(|a| !super::system_events::is_muted(&n.settings, &a.id))
+            .filter(|a| !super::system_events::off_badge(&n.settings, &a.id))
             .map(|a| n.sample_inbox_unread(&a.id))
             .sum();
         assert_eq!(n.badge_count(), unmuted);

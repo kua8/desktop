@@ -8480,6 +8480,72 @@ impl SettingsWindow {
             .collect();
         rows.extend([about_row, sound_row, pictures_row, badge_row, counts_row]);
         let mut groups = vec![group(t, None, rows)];
+        // With Spaces: which count on the badge, under its own settings, and which are
+        // muted, after the accounts' mutes. The same choices as a Space's right-click menu.
+        let spaces: Vec<(String, String, usize)> = {
+            let n = self.owner.read(cx);
+            if n.settings.spaces_on() {
+                n.settings
+                    .spaces
+                    .iter()
+                    .map(|s| {
+                        let count = n.settings.accounts_in_space(&s.id).count();
+                        (s.id.clone(), s.name.clone(), count)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        };
+        if !spaces.is_empty() {
+            let switches = spaces
+                .iter()
+                .enumerate()
+                .map(|(i, (id, name, _))| {
+                    let n = self.owner.read(cx);
+                    let muted = n.settings.muted_spaces.contains(id);
+                    let counted = !muted && !n.settings.unbadged_spaces.contains(id);
+                    if badge && !muted {
+                        let key = ("badge-space", i);
+                        let id = id.clone();
+                        row(
+                            t,
+                            name,
+                            "",
+                            switch(t, counted)
+                                .id(key)
+                                .debug_selector(move || format!("badge-space-{i}"))
+                                .stop(self.stops.get(key, cx).round(10.5), t)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.set_badge(cx, |n| {
+                                        let hidden = n.settings.unbadged_spaces.contains(&id);
+                                        n.settings.hide_space_from_badge(&id, !hidden);
+                                    })
+                                })),
+                        )
+                    } else {
+                        // Muted, it is off the badge anyway; and with no badge, inert as
+                        // Badge counts is.
+                        let detail = if muted {
+                            t!("settings-spaces-muted")
+                        } else {
+                            SharedString::default()
+                        };
+                        row(
+                            t,
+                            name,
+                            &detail,
+                            switch(t, counted)
+                                .id(("badge-space", i))
+                                .debug_selector(move || format!("badge-space-{i}"))
+                                .opacity(0.45)
+                                .cursor_default(),
+                        )
+                    }
+                })
+                .collect();
+            groups.push(group(t, Some(&t!("settings-badge-spaces")), switches));
+        }
         let accounts: Vec<_> = self
             .owner
             .read(cx)
@@ -8498,6 +8564,32 @@ impl SettingsWindow {
                 })
                 .collect();
             groups.push(group(t, Some(&t!("settings-mute-new-mail")), switches));
+        }
+        if !spaces.is_empty() {
+            let switches = spaces
+                .into_iter()
+                .enumerate()
+                .map(|(i, (id, name, count))| {
+                    let muted = self.owner.read(cx).settings.muted_spaces.contains(&id);
+                    let key = ("mute-space", i);
+                    row(
+                        t,
+                        &name,
+                        &t!("settings-spaces-count", n = count),
+                        switch(t, muted)
+                            .id(key)
+                            .debug_selector(move || format!("mute-space-{i}"))
+                            .stop(self.stops.get(key, cx).round(10.5), t)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.set_badge(cx, |n| {
+                                    let muted = n.settings.muted_spaces.contains(&id);
+                                    n.settings.mute_space(&id, !muted);
+                                })
+                            })),
+                    )
+                })
+                .collect();
+            groups.push(group(t, Some(&t!("settings-mute-spaces")), switches));
         }
         groups.push(group(
             t,

@@ -436,6 +436,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Yeni postalar için bildirim gönder
 settings-mute-new-mail = Yeni e-posta bildirimlerini sessize al
+settings-mute-spaces = Alanları sessize al
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings } bölümünde Nimbra için kapalı.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +479,7 @@ settings-notification-pictures = Gönderen resimlerini göster
 settings-notification-buttons = Bildirim düğmeleri
 settings-badge = Uygulama simgesinde sayı göster
 settings-badge-counts = Sayılan klasörler
+settings-badge-spaces = Sayıdaki alanlar
 
 # Settings › Privacy & Security
 

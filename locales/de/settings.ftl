@@ -436,6 +436,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Bei neuen E-Mails benachrichtigen
 settings-mute-new-mail = Benachrichtigungen für neue E-Mails stummschalten
+settings-mute-spaces = Bereiche stummschalten
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Für Nimbra ausgeschaltet in { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +479,7 @@ settings-notification-pictures = Bilder der Absender zeigen
 settings-notification-buttons = Tasten in Mitteilungen
 settings-badge = Kennzeichen am App-Symbol
 settings-badge-counts = Zähler im Kennzeichen
+settings-badge-spaces = Bereiche im Kennzeichen
 
 # Settings › Privacy & Security
 

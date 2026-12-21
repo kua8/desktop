@@ -437,6 +437,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = 收到新郵件時通知我
 settings-mute-new-mail = 將新郵件通知設為靜音
+settings-mute-spaces = 將空間設為靜音
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = 已在「{ -notification-settings }」中為 Nimbra 關閉。
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -479,6 +480,7 @@ settings-notification-pictures = 顯示寄件人圖片
 settings-notification-buttons = 通知按鈕
 settings-badge = 在 App 圖像上顯示標記
 settings-badge-counts = 標記計數
+settings-badge-spaces = 計入標記的空間
 
 # Settings › Privacy & Security
 

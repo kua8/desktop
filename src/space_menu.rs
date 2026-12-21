@@ -1,5 +1,6 @@
 //! A Space's right-click menu in the switcher: Rename…, Icon (its submenu, beside it),
-//! Color (the swatches in the menu itself), Mute or Unmute notifications, and Delete Space…
+//! Color (the swatches in the menu itself), Mute or Unmute notifications, Hide from badge or
+//! Show on badge, and Delete Space…
 //! Drawn in the main window over the sidebar, opening upward from the pointer.
 
 use super::spaces::{ICONS, space_color, space_glyph, space_letter};
@@ -29,14 +30,16 @@ pub(super) enum MenuRow {
     Icon,
     Color,
     Mute,
+    Badge,
     Delete,
 }
 
-const ROWS: [MenuRow; 5] = [
+const ROWS: [MenuRow; 6] = [
     MenuRow::Rename,
     MenuRow::Icon,
     MenuRow::Color,
     MenuRow::Mute,
+    MenuRow::Badge,
     MenuRow::Delete,
 ];
 
@@ -127,10 +130,11 @@ const CELL: f32 = 32.;
 const CELL_GAP: f32 = 4.;
 const CELLS_ACROSS: usize = 5;
 
-/// The menu's height: Rename, Icon, the Color block, a divider, Mute, a divider, Delete.
+/// The menu's height: Rename, Icon, the Color block, a divider, Mute and Badge, a divider,
+/// Delete.
 fn menu_height() -> f32 {
     let color = COLOR_PAD.0 + COLOR_HEAD + COLOR_GAP + SWATCH + COLOR_PAD.2;
-    2. * MENU_PAD + 4. * ROW_H + color + 2. * DIVIDER_H
+    2. * MENU_PAD + 5. * ROW_H + color + 2. * DIVIDER_H
 }
 
 impl Nimbra {
@@ -245,6 +249,7 @@ impl Nimbra {
                 match row {
                     MenuRow::Rename => self.open_space_sheet(Some(id), cx),
                     MenuRow::Mute => self.toggle_space_muted(&id, cx),
+                    MenuRow::Badge => self.toggle_space_badge(&id, cx),
                     MenuRow::Delete => self.confirm = Some(Ask::DeleteSpace(id)),
                     MenuRow::Icon | MenuRow::Color => {}
                 }
@@ -286,6 +291,7 @@ impl Nimbra {
         let left = menu.at.0.min(viewport.0 - MENU_W - 8.).max(8.);
         let top = (menu.at.1 - height).max(8.);
         let muted = self.settings.muted_spaces.contains(&space.id);
+        let off_badge = self.settings.unbadged_spaces.contains(&space.id);
         let hover = t.hover;
         let keyed = |row: MenuRow| menu.active.map(|a| ROWS[a]) == Some(row);
         let row = |id: &'static str, glyph: &'static str, label: SharedString, ink: Hsla| {
@@ -419,6 +425,35 @@ impl Nimbra {
                 this.toggle_space_muted(&id, cx);
             }
         }));
+        // Off the Dock badge, its new mail still notifying. A muted Space is off it anyway.
+        let badge = if off_badge {
+            row(
+                "space-menu-badge",
+                "mail-dot",
+                t!("spaces-menu-badge-show"),
+                t.text,
+            )
+        } else {
+            row(
+                "space-menu-badge",
+                "eye-off",
+                t!("spaces-menu-badge-hide"),
+                t.text,
+            )
+        }
+        .when(keyed(MenuRow::Badge), |d| d.bg(hover))
+        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+            if *hovered {
+                this.space_menu_icons(false, cx)
+            }
+        }))
+        .on_click(cx.listener({
+            let id = id.clone();
+            move |this, _, _, cx| {
+                this.close_space_menu(cx);
+                this.toggle_space_badge(&id, cx);
+            }
+        }));
         let delete = row(
             "space-menu-delete",
             "trash",
@@ -467,6 +502,7 @@ impl Nimbra {
             .child(color_block)
             .child(divider())
             .child(mute)
+            .child(badge)
             .child(divider())
             .child(delete);
         let sub = menu.icons.then(|| {
@@ -854,9 +890,9 @@ mod tests {
     fn the_arrows_go_round_the_rows_and_into_the_icons() {
         let cells = ICONS.len() + 1;
         assert_eq!(menu_key("down", None, None, cells), MenuKey::Row(0));
-        assert_eq!(menu_key("up", None, None, cells), MenuKey::Row(4));
-        assert_eq!(menu_key("down", Some(4), None, cells), MenuKey::Row(0));
-        assert_eq!(menu_key("up", Some(0), None, cells), MenuKey::Row(4));
+        assert_eq!(menu_key("up", None, None, cells), MenuKey::Row(5));
+        assert_eq!(menu_key("down", Some(5), None, cells), MenuKey::Row(0));
+        assert_eq!(menu_key("up", Some(0), None, cells), MenuKey::Row(5));
         assert_eq!(menu_key("right", Some(1), None, cells), MenuKey::Cell(0));
         assert_eq!(menu_key("enter", Some(1), None, cells), MenuKey::Cell(0));
         assert_eq!(menu_key("right", Some(2), None, cells), MenuKey::Color(1));
@@ -864,6 +900,10 @@ mod tests {
         assert_eq!(
             menu_key("enter", Some(3), None, cells),
             MenuKey::Choose(MenuRow::Mute)
+        );
+        assert_eq!(
+            menu_key("enter", Some(4), None, cells),
+            MenuKey::Choose(MenuRow::Badge)
         );
         assert_eq!(
             menu_key("space", Some(0), None, cells),

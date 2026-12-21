@@ -431,6 +431,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = 새로운 메일 알림
 settings-mute-new-mail = 새 메일 알림 끄기
+settings-mute-spaces = 스페이스 알림 끄기
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings }에서 Nimbra에 대해 꺼져 있습니다.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -473,6 +474,7 @@ settings-notification-pictures = 발신자 사진 보기
 settings-notification-buttons = 알림 버튼
 settings-badge = 앱 아이콘에 배지 표시
 settings-badge-counts = 배지 개수
+settings-badge-spaces = 배지에 포함할 스페이스
 
 # Settings › Privacy & Security
 
