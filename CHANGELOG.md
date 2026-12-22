@@ -29,6 +29,7 @@
 - **Claude Code installed with npm is found on Windows.** Settings › AI said Claude Code wasn't installed when it came from `npm install -g`, as npm keeps the program in a folder of its own. Nimbra now looks there too. Thanks, [kua8](https://github.com/kua8).
 - **Add picture works on a signature with a table.** For a signature the text editor can't open, such as one laid out as a table, Add picture did nothing, and the picture could end up in another signature. It now goes at the start of that signature, shown in Preview. Thanks, [kua8](https://github.com/kua8).
 - **The first notification on Windows plays its sound.** Until Nimbra's first notification, Windows has no notification setting for it, which Nimbra took as unknown: that notification came without its sound, and the log filled with permission errors. Thanks, [kua8](https://github.com/kua8).
+- **Pick a date opens its calendar on Windows.** Snooze's Pick a date closed the menu and showed nothing, and Send later's and Change time's calendars could do the same. The calendar now opens. Thanks, [kua8](https://github.com/kua8).
 
 ## [0.1.82] - 2026-12-22
 
