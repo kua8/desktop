@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Emails GitHub sends again show their contents.** When a conversation held two copies of the same email, such as the pull request email GitHub sends again when you're mentioned, the open one showed a blank space where its text should be in the original view, flashing in only while the conversation folded or unfolded. Each copy now shows its own contents.
+
 ## [0.1.82] - 2026-12-22
 
 ### New
