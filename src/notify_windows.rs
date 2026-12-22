@@ -21,7 +21,7 @@ use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{
     NotificationSetting, ToastNotification, ToastNotificationManager, ToastNotifier,
 };
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{ERROR_NOT_FOUND, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -94,8 +94,7 @@ pub fn read_settings(log: bool) {
 }
 
 fn permission(notifier: &ToastNotifier) -> Option<bool> {
-    let setting = notifier
-        .Setting()
+    let allowed = allowed(notifier.Setting())
         .map_err(|error| {
             eprintln!(
                 "nimbra: cannot check notification permission ({:?})",
@@ -103,11 +102,20 @@ fn permission(notifier: &ToastNotifier) -> Option<bool> {
             );
         })
         .ok()?;
-    let allowed = setting == NotificationSetting::Enabled;
     if ALERTS.swap(allowed, Ordering::Relaxed) != allowed {
         crate::integration::post(crate::integration::Event::BadgeSetting);
     }
     Some(allowed)
+}
+
+/// Whether what Windows answered lets Nimbra show toasts. Until an app's first toast Windows
+/// has no setting for it and answers "not found": nobody has turned it off.
+fn allowed(setting: windows::core::Result<NotificationSetting>) -> windows::core::Result<bool> {
+    match setting {
+        Ok(setting) => Ok(setting == NotificationSetting::Enabled),
+        Err(error) if error.code() == ERROR_NOT_FOUND.to_hresult() => Ok(true),
+        Err(error) => Err(error),
+    }
 }
 
 fn chime(sound: bool, permission: Option<bool>, accepts: impl FnOnce() -> bool) -> bool {
@@ -190,7 +198,12 @@ pub fn withdraw(account: &str, thread: &str) {
     let _ = removed;
 }
 
+/// What shows Nimbra's toasts. None in tests: a mail they make up would show on the screen of
+/// whoever runs them, as if from their own Nimbra.
 fn notifier() -> Option<ToastNotifier> {
+    if cfg!(test) {
+        return None;
+    }
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))
         .map_err(|error| eprintln!("nimbra: cannot create toast notifier ({:?})", error.code()))
         .ok()
@@ -603,6 +616,12 @@ fn clear_old_pictures() {
 mod tests {
     use super::*;
     use crate::integration::{Event, NoteAction};
+    use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, WIN32_ERROR};
+
+    #[test]
+    fn tests_never_reach_the_real_notifications() {
+        assert!(notifier().is_none());
+    }
 
     #[test]
     fn a_chime_requires_current_permission_and_an_available_desktop() {
@@ -612,6 +631,18 @@ mod tests {
         assert!(!chime(false, Some(true), || true));
         assert!(!chime(true, Some(true), || false));
         assert!(chime(true, Some(true), || true));
+    }
+
+    #[test]
+    fn an_app_windows_has_no_record_of_yet_may_notify() {
+        let failed = |error: WIN32_ERROR| Err(windows::core::Error::from(error.to_hresult()));
+        assert_eq!(allowed(failed(ERROR_NOT_FOUND)), Ok(true));
+        assert!(allowed(failed(ERROR_ACCESS_DENIED)).is_err());
+        assert_eq!(allowed(Ok(NotificationSetting::Enabled)), Ok(true));
+        assert_eq!(
+            allowed(Ok(NotificationSetting::DisabledForApplication)),
+            Ok(false)
+        );
     }
 
     #[test]

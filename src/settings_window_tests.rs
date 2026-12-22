@@ -1117,6 +1117,35 @@ fn signature_html(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, id: &str)
 }
 
 #[test]
+fn a_picture_added_to_a_table_signature_goes_into_it_and_no_other() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let table = "<table><tbody><tr><td>Mira</td><td>riangle.com</td></tr></tbody></table>";
+    let id = a_signature(settings, cx, table);
+    let logo = crate::folders::cache().expect("a folder").join("logo.png");
+    std::fs::create_dir_all(logo.parent().expect("a folder")).expect("the folder is made");
+    image::RgbaImage::from_pixel(60, 40, image::Rgba([120, 80, 230, 255]))
+        .save(&logo)
+        .expect("the logo is written");
+    settings
+        .update(cx, |settings, _, cx| {
+            settings.sig_mode = SigMode::Html;
+            let sources = vec![settings_signature_picture::Source::File(logo)];
+            settings.add_signature_pictures(id.clone(), sources, None, cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let html = signature_html(&nimbra, cx, &id);
+    assert_eq!(crate::signature::pictures(&html).len(), 1, "{html}");
+    assert!(html.ends_with(table), "{html}");
+    let (mode, waiting) = settings
+        .read_with(cx, |s, _| (s.sig_mode, s.sig_pending_pictures.len()))
+        .expect("the Settings window is open");
+    assert_eq!((mode, waiting), (SigMode::Html, 0));
+}
+
+#[test]
 fn a_signature_from_writing_help_takes_the_old_ones_place_and_undo_brings_it_back() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);

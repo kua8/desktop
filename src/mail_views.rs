@@ -128,6 +128,8 @@ pub enum Event {
     Link(u64, Option<String>),
     /// Where that view's links are, for the keyboard (`Slot::links`).
     Links(u64, Vec<crate::webview::PageLink>),
+    /// A click in that view's email began: the reader lets go of what it picked.
+    Pressed,
 }
 
 /// The link under the pointer in an email, for the window to show where it goes, and
@@ -743,7 +745,8 @@ impl MailViews {
                     let id = self.next;
                     self.next += 1;
                     let tell = self.tell.clone();
-                    let (loaded, ended, hovered) = (tell.clone(), tell.clone(), tell.clone());
+                    let (loaded, ended, hovered, pressed) =
+                        (tell.clone(), tell.clone(), tell.clone(), tell.clone());
                     let Some(view) = HtmlView::with_events(
                         window,
                         move || {
@@ -754,6 +757,9 @@ impl MailViews {
                         },
                         move |link| {
                             let _ = hovered.unbounded_send(Event::Link(id, link));
+                        },
+                        move || {
+                            let _ = pressed.unbounded_send(Event::Pressed);
                         },
                     ) else {
                         return false;
@@ -936,6 +942,8 @@ impl MailViews {
     /// Takes an event in; true when a height changed, so the column is laid out again.
     pub fn handle(&mut self, event: Event) -> bool {
         match event {
+            // The reader's own, not the views' (`Nimbra::clear_reader_selection`).
+            Event::Pressed => false,
             Event::Loaded(id) => {
                 if let Some(slot) = self.slots.values().find(|s| s.id == id) {
                     slot.loaded.set(true);

@@ -1025,16 +1025,48 @@ pub(crate) fn file_size(bytes: u64) -> String {
 impl Nimbra {
     /// Switches the open thread between the native reader and its original HTML.
     pub(super) fn toggle_original(&mut self, cx: &mut Context<Self>) {
-        let has_html = self
-            .mails
-            .get(self.selected)
-            .is_some_and(|mail| mail.has_html());
+        let has_html = self.open_mail().is_some_and(|mail| mail.has_html());
         if !self.original && !has_html {
             self.notice = Some(t!("reading-no-html"));
         } else {
             self.original = !self.original;
         }
         cx.notify();
+    }
+
+    /// The open conversation as it was, while its row waits to be read again (`held`).
+    fn held_open(&self) -> Option<Mail> {
+        let held = self.held.as_ref()?;
+        let now = self.mails.get(self.selected).filter(|m| !m.loaded)?;
+        let same = self.thread_key(held) == self.thread_key(now);
+        let draft = crate::data::has_draft(held) || crate::data::has_draft(now);
+        (same && !draft).then(|| crate::data::with_messages_of(held, now))?
+    }
+
+    /// The open conversation as the reader shows it: what a click in it is about. Its row
+    /// has no messages while it is read again.
+    pub(super) fn open_mail(&self) -> Option<std::borrow::Cow<'_, Mail>> {
+        use std::borrow::Cow;
+        match self.held_open() {
+            Some(held) => Some(Cow::Owned(held)),
+            None => self.mails.get(self.selected).map(Cow::Borrowed),
+        }
+    }
+
+    /// Draws with the open conversation as it was, while it is read again (`held`): in its
+    /// row for as long as `draw` runs and no longer, so nothing saves or copies the old
+    /// content as the new. Not a draft, whose old text is no longer it.
+    pub(super) fn with_held<R>(&mut self, draw: impl FnOnce(&mut Self) -> R) -> R {
+        let row = self.selected;
+        let Some(shown) = self.held_open() else {
+            // Read again, or another conversation is open.
+            self.held = None;
+            return draw(self);
+        };
+        let now = std::mem::replace(&mut self.mails[row], shown);
+        let drawn = draw(self);
+        self.mails[row] = now;
+        drawn
     }
 
     /// Whether the open thread's emails show in their own formatting right now. They are
@@ -1065,7 +1097,7 @@ impl Nimbra {
     pub(super) fn original_on(&self) -> bool {
         self.original
             && matches!(self.status, Status::Demo | Status::Ready)
-            && self.mails.get(self.selected).is_some_and(Mail::has_html)
+            && self.open_mail().is_some_and(|mail| mail.has_html())
     }
 
     /// The open thread's key among the web views: its account and id, not its row (new
@@ -1250,10 +1282,9 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let Some(mail) = self
-            .mails
-            .get(self.selected)
+            .open_mail()
             .filter(|_| self.visible().contains(&self.selected))
-            .cloned()
+            .map(std::borrow::Cow::into_owned)
         else {
             return;
         };
@@ -2112,7 +2143,7 @@ impl Nimbra {
     /// Where text laid out as `layout` is drawn, as block `id` of `selectable`: pressing
     /// on it starts a selection there, dragging carries it across blocks (`selection.rs`),
     /// Shift extends it.
-    fn select_on_press(
+    pub(super) fn select_on_press(
         &self,
         id: usize,
         layout: gpui::TextLayout,
@@ -2945,7 +2976,7 @@ impl Nimbra {
         }
         // The writing help's card, in either view: an email in its own formatting has it
         // over its first message as the reader has it under the subject.
-        if let Some(card) = self.ai_card_view(t, m, None, cx) {
+        if let Some(card) = self.ai_card_view(t, m, None, &selectable, cx) {
             under.push(card);
         }
         // In its own formatting, with remote images held back: the button that loads them
@@ -3397,7 +3428,7 @@ impl Nimbra {
                                             m,
                                             k + 1,
                                             original,
-                                            &conv.selectable.place,
+                                            conv.selectable,
                                             cx,
                                         ))
                                         .child(self.message_text(
@@ -3455,14 +3486,7 @@ impl Nimbra {
                                 .px(dp(across))
                                 .border_t_1()
                                 .border_color(t.border)
-                                .child(self.message_header(
-                                    t,
-                                    m,
-                                    0,
-                                    original,
-                                    &conv.selectable.place,
-                                    cx,
-                                ))
+                                .child(self.message_header(t, m, 0, original, conv.selectable, cx))
                                 .child(
                                     self.message_text(
                                         t,
@@ -3535,7 +3559,7 @@ impl Nimbra {
                     .flex()
                     .flex_col()
                     .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
-                    .child(self.message_header(t, m, 0, original, &conv.selectable.place, cx))
+                    .child(self.message_header(t, m, 0, original, conv.selectable, cx))
                     .child(
                         self.message_text(
                             t,
@@ -3763,9 +3787,10 @@ impl Nimbra {
         mail: &Mail,
         index: usize,
         original: bool,
-        place: &super::selection::Place,
+        selectable: &super::selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Div {
+        let place = &selectable.place;
         let (header, sender, tone, initials, time) = match index {
             0 => (
                 &mail.header,
@@ -3886,7 +3911,7 @@ impl Nimbra {
                                 this.reply_in_window(kind, source(&mail), here, cx);
                             }
                             None => {
-                                let source = this.mails.get(this.selected).and_then(source);
+                                let source = this.open_mail().and_then(|mail| source(&mail));
                                 this.open_compose_from(kind, source, cx);
                             }
                         }
@@ -3895,6 +3920,7 @@ impl Nimbra {
         // An open message in a conversation folds again from its header row, as it opened
         // from its line (its buttons and recipients keep their own clicks).
         let foldable = index > 0;
+        let sender_id = super::selection::sender_block(index * BLOCK_IDS);
         let target = self.thread_key(mail);
         let middle = (2..mail.earlier.len()).contains(&index);
         // The details card needs an address to show.
@@ -3930,8 +3956,18 @@ impl Nimbra {
                     .items_start()
                     .gap(dp(12.))
                     .when(foldable, |d| {
+                        let place = place.clone();
+                        let sender_len = sender.len();
                         d.cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| {
+                                // A drag across the sender's name picked some of it.
+                                if this
+                                    .selection_in(&place)
+                                    .and_then(|s| s.in_block(sender_id, sender_len))
+                                    .is_some()
+                                {
+                                    return;
+                                }
                                 // A middle message open as it came (unread) stays in sight
                                 // folded, with the hidden ones around it.
                                 if middle {
@@ -3991,14 +4027,28 @@ impl Nimbra {
                                     .gap(dp(8.))
                                     .min_w(dp(0.))
                                     .overflow_hidden()
-                                    .child(
-                                        div()
+                                    .child({
+                                        // Picked as the subject is, ahead of the message's
+                                        // text: a drag selects, a click still folds.
+                                        let id = sender_id;
+                                        let selected = self
+                                            .selection_in(place)
+                                            .and_then(|s| s.in_block(id, sender.len()));
+                                        let styled = StyledText::new(sender.clone());
+                                        let layout = styled.layout().clone();
+                                        self.select_on_press(id, layout.clone(), selectable, cx)
+                                            .relative()
+                                            .child(super::selection::wash(
+                                                layout,
+                                                selected,
+                                                t.violet.opacity(0.3),
+                                            ))
                                             .flex_shrink_0()
                                             .max_w(relative(0.7))
                                             .truncate()
                                             .font_weight(FontWeight::SEMIBOLD)
-                                            .child(sender),
-                                    )
+                                            .child(styled)
+                                    })
                                     .children(super::certificates::security_seal(
                                         t,
                                         &header.security,
@@ -4310,13 +4360,7 @@ impl Nimbra {
                     .map(|note| div().mt(dp(12.)).child(note)),
             )
             // Writing help asked from this message's own ⋯: at the top of the message.
-            .children(self.ai_message_card(
-                t,
-                mail,
-                index,
-                matches!(place, super::selection::Place::Window(_)),
-                cx,
-            ))
+            .children(self.ai_message_card(t, mail, index, selectable, cx))
     }
 
     /// A details chip was hovered or left: its copy button opens or closes (`copy_button`).
@@ -5254,6 +5298,10 @@ impl Nimbra {
                                 move |this, _, _, cx| {
                                     for m in this.copies_of(&shows) {
                                         m.show_aside(!showing);
+                                    }
+                                    // And as it is shown while it is read again.
+                                    if let Some(held) = &mut this.held {
+                                        held.show_aside(!showing);
                                     }
                                     cx.notify();
                                 },
@@ -6299,6 +6347,15 @@ impl Nimbra {
         };
         if let Some(e) = m.earlier.get_mut(k) {
             e.expanded = open;
+        }
+        // And as it is shown while it is read again.
+        if let Some(mut held) = self.held.take() {
+            if self.thread_key(&held) == *target
+                && let Some(e) = held.earlier.get_mut(k)
+            {
+                e.expanded = open;
+            }
+            self.held = Some(held);
         }
     }
 
