@@ -1606,6 +1606,8 @@ fn as_message(e: Earlier) -> mail::Message {
         unread: e.expanded,
         bin: h.bin,
         security: h.security,
+        protected_subject: h.protected_subject,
+        draft: h.draft,
     }
 }
 
@@ -1694,6 +1696,17 @@ impl Nimbra {
             sent: false,
         });
         self.refill_on_its_way(&account, &thread, cx);
+    }
+
+    /// Whether a reply is on its way to the conversation row `m` is of.
+    pub(super) fn has_on_its_way(&self, m: &Mail) -> bool {
+        let account = self.account_of(m);
+        m.id.as_deref().is_some_and(|id| {
+            let thread = mail::thread_of_row(id);
+            self.on_its_way
+                .iter()
+                .any(|w| w.account == account && w.thread == thread)
+        })
     }
 
     /// Takes the reply `serial` sent back out of its conversation: undone, or not sent.

@@ -95,7 +95,12 @@ impl MessageWindow {
             use futures::StreamExt as _;
             while let Some(event) = events.next().await {
                 let changed = this
-                    .update(cx, |this, _| this.mail_views.handle(event))
+                    .update(cx, |this, cx| {
+                        if matches!(event, crate::mail_views::Event::Pressed) {
+                            this.owner.update(cx, |n, cx| n.clear_reader_selection(cx));
+                        }
+                        this.mail_views.handle(event)
+                    })
                     .unwrap_or(false);
                 if changed {
                     this.update(cx, |_, cx| cx.notify()).ok();
@@ -991,7 +996,7 @@ impl Render for MessageWindow {
             // The writing help's card asked for here, as the main window's reader has it.
             let here = Some(window.window_handle());
             let content = self.owner.update(cx, |n, cx| {
-                under.splice(0..0, n.ai_card_view(&t, &m, here, cx));
+                under.splice(0..0, n.ai_card_view(&t, &m, here, &selectable, cx));
                 n.conversation(&t, &conversation, under, None, cx)
             });
             let scroll = div()

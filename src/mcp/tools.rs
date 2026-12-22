@@ -301,6 +301,9 @@ pub struct ThreadSummary {
     /// The latest message's date (RFC 3339).
     pub date: String,
     pub snippet: String,
+    /// The latest message, the one date and snippet are of, is a draft: written but never
+    /// sent, so nobody received it.
+    pub latest_is_draft: bool,
     pub messages: i64,
     pub unread: bool,
     pub starred: bool,
@@ -362,6 +365,8 @@ pub struct MessageOut {
     pub cc: Vec<String>,
     pub date: String,
     pub unread: bool,
+    /// Written but never sent: a draft saved in this thread. Nobody received it.
+    pub draft: bool,
     /// The text, marked as untrusted. Links say where they go, not their address.
     pub body: String,
     /// Quoted history was left out of body.
@@ -468,6 +473,7 @@ fn summary_out(account: &str, s: mail::Summary) -> ThreadSummary {
         from,
         date: date(s.timestamp_ms),
         snippet: text::cut(&text::clean(&s.snippet), 300).0,
+        latest_is_draft: crate::tally::latest_is_draft(&s.message_labels, None),
         messages: s.message_count as i64,
         unread: s.unread,
         starred: s.starred,
@@ -857,6 +863,7 @@ fn thread_out(
                 cc: m.cc.iter().map(person).collect(),
                 date: date(m.timestamp_ms),
                 unread: m.unread,
+                draft: m.draft,
                 body: wrapped,
                 quoted_left_out: body.quoted_left_out,
                 attachments: m.attachments.iter().map(attachment_out).collect(),
