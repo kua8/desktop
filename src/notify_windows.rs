@@ -198,7 +198,12 @@ pub fn withdraw(account: &str, thread: &str) {
     let _ = removed;
 }
 
+/// What shows Nimbra's toasts. None in tests: a mail they make up would show on the screen of
+/// whoever runs them, as if from their own Nimbra.
 fn notifier() -> Option<ToastNotifier> {
+    if cfg!(test) {
+        return None;
+    }
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))
         .map_err(|error| eprintln!("nimbra: cannot create toast notifier ({:?})", error.code()))
         .ok()
@@ -612,6 +617,11 @@ mod tests {
     use super::*;
     use crate::integration::{Event, NoteAction};
     use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, WIN32_ERROR};
+
+    #[test]
+    fn tests_never_reach_the_real_notifications() {
+        assert!(notifier().is_none());
+    }
 
     #[test]
     fn a_chime_requires_current_permission_and_an_available_desktop() {
