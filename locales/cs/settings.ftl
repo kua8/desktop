@@ -478,6 +478,8 @@ settings-signature-preview-hint = Obrázky se ukládají na { $os ->
         [windows] tomto PC
        *[linux] tomto počítači
     }.
+settings-signature-image-private = Obrázek se nepodařilo načíst: jeho adresa je v soukromé síti. Přidejte ho ze souboru pomocí Přidat obrázek…
+settings-signature-image-failed = Obrázek se nepodařilo načíst. Zkontrolujte jeho adresu, nebo to zkuste znovu pomocí Obnovit obrázky.
 settings-signature-refresh-images = Obnovit obrázky
 settings-signature-ai-tip = Vytvořit s pomocí s psaním
 settings-signature-ai-placeholder = Popište svůj podpis: jméno, pozice, telefon, odkazy…

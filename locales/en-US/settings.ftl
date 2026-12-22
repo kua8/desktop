@@ -457,6 +457,10 @@ settings-signature-mode-a11y = Signature format
 settings-signature-text-hint = Formatted like a message: { -mod }B, { -mod }I, { -mod }U and { -mod }K for links.
 settings-signature-html-hint = Scripts, forms and unsafe links are taken out as it is saved.
 settings-signature-preview-hint = Images are kept on this { -device }.
+# In place of the line above, when a picture the signature links to has no copy to show.
+# Add picture… and Refresh images are the buttons beside it.
+settings-signature-image-private = A picture couldn't be loaded: its address is on a private network. Use Add picture… to add it from a file.
+settings-signature-image-failed = A picture couldn't be loaded. Check its address, or try again with Refresh images.
 settings-signature-refresh-images = Refresh images
 # Writing help in Settings › Composing: the sparkles in the signature's toolbar turn
 # its body into a chat that makes the signature (a tooltip).
