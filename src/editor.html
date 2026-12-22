@@ -1829,8 +1829,19 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); return true; }
     return false;
   };
+  // Shift-Return breaks the line inside its paragraph, as in Gmail and the other systems'
+  // web views. A Mac's WebKit reads it as Return (AppKit's insertNewline:) and starts a
+  // new paragraph, so the page breaks the line itself. Not while typing is being composed
+  // (an input method's Return is its own).
+  const lineBreak = (event) => {
+    if (event.key !== 'Enter' || !event.shiftKey || event.metaKey || event.ctrlKey
+      || event.altKey || event.isComposing) return false;
+    event.preventDefault();
+    document.execCommand('insertLineBreak');
+    return true;
+  };
   sig.addEventListener('keydown', (event) => {
-    if (appKey(event)) return;
+    if (appKey(event) || lineBreak(event)) return;
     for (const command of ['bold', 'italic', 'underline', 'link']) {
       if (is(event, command)) { event.preventDefault(); field = sig; window.nimbra.exec(command); return; }
     }
@@ -1838,7 +1849,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // The quoted message, edited and formatted in place: parts of it, or all of it, can go.
   quote.addEventListener('focus', () => post({ t: 'focus', s: session }));
   quote.addEventListener('keydown', (event) => {
-    if (appKey(event)) return;
+    if (appKey(event) || lineBreak(event)) return;
     for (const command of ['bold', 'italic', 'underline', 'link']) {
       if (is(event, command)) { event.preventDefault(); field = quote; window.nimbra.exec(command); return; }
     }
@@ -1990,6 +2001,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     // By the key's place, as `is` reads keys: with Shift, ⇧7 types "&" on most layouts.
     else if (mod && event.shiftKey && pressed(event) === '7') run('insertOrderedList');
     else if (mod && event.shiftKey && pressed(event) === '8') run('insertUnorderedList');
+    else if (lineBreak(event)) return;
     else if (mod && key === 'z') {
       event.preventDefault();
       document.execCommand(event.shiftKey ? 'redo' : 'undo');
