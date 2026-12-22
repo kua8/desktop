@@ -68,6 +68,9 @@ use settings_window::SettingsWindow;
 
 #[path = "certificates.rs"]
 mod certificates;
+#[path = "openpgp_keys.rs"]
+mod openpgp_keys;
+use openpgp_keys::WantedKeys;
 #[path = "composer.rs"]
 mod composer;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
@@ -187,6 +190,9 @@ mod certificates_tests;
 #[cfg(test)]
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
+#[cfg(test)]
+#[path = "openpgp_keys_tests.rs"]
+mod openpgp_keys_tests;
 #[cfg(test)]
 #[path = "place_tests.rs"]
 mod place_tests;
@@ -1111,6 +1117,9 @@ pub struct Nimbra {
     /// The S/MIME certificate of each account that has one on this device
     /// (`load_certificates`).
     certificates: std::collections::HashMap<String, crate::smime::Certificate>,
+    /// OpenPGP: each account's own key on this device, people's public keys, and the
+    /// standard picked for accounts with both (`openpgp_keys`).
+    openpgp: openpgp_keys::OpenPgp,
     /// The editor's page has loaded.
     editor_ready: bool,
     /// The editor page has drawn content since it was made: until then it stays hidden
@@ -1526,6 +1535,9 @@ pub struct Nimbra {
     more_failed: HashSet<View>,
     /// Threads whose content could not be loaded.
     body_failed: HashSet<ThreadKey>,
+    /// The open conversation as it was, while it is read again (`Nimbra::install`): only
+    /// for the reader to draw (`with_held`). Its row has no content until that is read.
+    held: Option<Mail>,
     loading_more: bool,
     /// Threads moved out of the inbox to a label, so Undo can take the label off again.
     /// By thread and account: two accounts can know one message by the same thread id.
@@ -1641,6 +1653,9 @@ pub struct Nimbra {
     /// What the open menu, the snooze panel and the label sheet were opened for. A refresh
     /// can move or remove rows under each, so they check before acting (see `still_meant`).
     menu_for: Option<MeantFor>,
+    /// The message (its key) a message's own menu was opened for: a message that comes
+    /// while it is open moves the others (`menu_message_at`).
+    menu_message: Option<String>,
     palette_for: Option<MeantFor>,
     label_for: Option<MeantFor>,
     /// Those threads go into it rather than only taking it (made from Move to).
@@ -2402,6 +2417,7 @@ impl Nimbra {
             next_pages: HashMap::new(),
             more_failed: HashSet::new(),
             body_failed: HashSet::new(),
+            held: None,
             loading_more: false,
             moved: HashMap::new(),
             left_label: HashMap::new(),
@@ -2429,6 +2445,7 @@ impl Nimbra {
             editor: None,
             editor_failed: false,
             certificates: Default::default(),
+            openpgp: Default::default(),
             editor_ready: false,
             editor_painted: false,
             editor_shown: None,
@@ -2548,6 +2565,7 @@ impl Nimbra {
             revealing: Vec::new(),
             address_room: Default::default(),
             menu_for: None,
+            menu_message: None,
             palette_for: None,
             label_for: None,
             label_moves: false,
@@ -2936,7 +2954,12 @@ impl Nimbra {
             let mut events = mail_events;
             while let Some(event) = events.next().await {
                 let changed = this
-                    .update(cx, |this, _| this.mail_views.handle(event))
+                    .update(cx, |this, cx| {
+                        if matches!(event, crate::mail_views::Event::Pressed) {
+                            this.clear_reader_selection(cx);
+                        }
+                        this.mail_views.handle(event)
+                    })
                     .unwrap_or(false);
                 if changed {
                     this.update(cx, |_, cx| cx.notify()).ok();
@@ -3264,7 +3287,8 @@ impl Nimbra {
         if sample {
             let account = this.account_id.clone();
             this.certificates
-                .insert(account, crate::data::sample_certificate());
+                .insert(account.clone(), crate::data::sample_certificate());
+            this.openpgp = openpgp_keys::OpenPgp::sample(&account);
         } else {
             this.load_certificates(cx);
         }
@@ -5369,7 +5393,7 @@ impl Render for Nimbra {
             );
         }
         // A reader card left behind by another thread or a new message stops its request.
-        self.ai_card_follow(cx);
+        self.with_held(|this| this.ai_card_follow(cx));
         // Another conversation opens at its top, not where the last one was scrolled to.
         self.reader_follow();
         // Before anything is built: whether to build what only a screen reader needs.
@@ -5596,7 +5620,7 @@ impl Nimbra {
         self.last_frame = Some(now);
         self.roll_day(cx);
         self.pictures.drain_dropped(window);
-        self.sync_html_view(window);
+        self.with_held(|this| this.sync_html_view(window));
         if !composing_elsewhere {
             self.sync_editor(window, cx);
         }

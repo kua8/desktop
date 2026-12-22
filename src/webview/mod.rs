@@ -75,11 +75,17 @@ pub fn zoom_for(size: crate::settings::TextSize) -> f32 {
 /// How tall the email is, in CSS pixels: its body (the page's padding included), however
 /// tall the view showing it is; the body holds its children's margins (`DEFAULTS`). A page
 /// that still runs past the view (something placed outside the body) is as tall as it
-/// scrolls. Run by the app, not the mail; fixed text.
+/// scrolls. An email that makes its page or body as tall as the view (`height:100%`) is
+/// measured at its own height, or it could never get shorter than the view once was.
+/// Run by the app, not the mail; fixed text.
 const MEASURE: &str = "(function(){var d=document.documentElement,b=document.body;\
-if(!b)return 0;var s=getComputedStyle(d),r=b.getBoundingClientRect(),y=window.scrollY;\
+if(!b)return 0;var e=[d,b],k=['height','min-height'],o=e.map(function(n){\
+return k.map(function(p){return [n.style.getPropertyValue(p),n.style.getPropertyPriority(p)];});});\
+e.forEach(function(n){k.forEach(function(p){n.style.setProperty(p,'auto','important');});});\
+var s=getComputedStyle(d),r=b.getBoundingClientRect(),y=window.scrollY;\
 var h=Math.max(r.bottom+y,r.top+y+b.scrollHeight)+parseFloat(s.paddingBottom||0);\
 if(d.scrollHeight>window.innerHeight+1)h=Math.max(h,d.scrollHeight);\
+e.forEach(function(n,i){k.forEach(function(p,j){n.style.setProperty(p,o[i][j][0],o[i][j][1]);});});\
 var f=document.getElementById('nimbra-found');\
 return f?Math.ceil(h)+' '+Math.round(f.getBoundingClientRect().top+y):Math.ceil(h);})()";
 
