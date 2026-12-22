@@ -413,38 +413,69 @@ impl Nimbra {
         t: &Theme,
         m: &Mail,
         host: Option<gpui::AnyWindowHandle>,
+        selectable: &selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let card = &self.ai_cards[self.ai_card_at(m, host, None)?];
-        self.ai_card_element(card, t, cx)
+        self.ai_card_element(card, t, selectable, cx)
     }
 
     /// The card asked for from the ⋯ of `m`'s message at `at` (its place in the reader),
-    /// at the top of that message, in a message window (`in_window`) or the main one.
+    /// at the top of that message, in the reader of `selectable`.
     pub(super) fn ai_message_card(
         &self,
         t: &Theme,
         m: &Mail,
         at: usize,
-        in_window: bool,
+        selectable: &selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let card = self.ai_card_in(m, &selectable.place, Some(at))?;
+        self.ai_card_element(card, t, selectable, cx)
+    }
+
+    /// The card about `m`'s message at `message` (`None`: the whole conversation) in the
+    /// reader at `place`.
+    fn ai_card_in(
+        &self,
+        m: &Mail,
+        place: &selection::Place,
+        message: Option<usize>,
+    ) -> Option<&AiCard> {
         let (thread, newest) = (self.thread_key(m), newest(m));
-        let card = self.ai_cards.iter().find(|card| {
-            card.message == Some(at)
+        let in_window = matches!(place, selection::Place::Window(_));
+        self.ai_cards.iter().find(|card| {
+            card.message == message
                 && card.host.is_some() == in_window
                 && card.thread == thread
                 && card.newest == newest
-        })?;
-        self.ai_card_element(card, t, cx)
+        })
+    }
+
+    /// The paragraphs of the answer on the card about `m`'s message at `message` (`None`:
+    /// the whole conversation) at `place`, as it shows them, for copying what is picked.
+    pub(super) fn ai_card_paragraphs(
+        &self,
+        m: &Mail,
+        place: &selection::Place,
+        message: Option<usize>,
+    ) -> Vec<String> {
+        self.ai_card_in(m, place, message)
+            .filter(|card| matches!(card.state, CardState::Running(_) | CardState::Done))
+            .map_or_else(Vec::new, |card| paragraph_texts(&card.text))
     }
 
     fn ai_card_element(
         &self,
         card: &AiCard,
         t: &Theme,
+        selectable: &selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        // Its paragraphs are picked as the reader's text is, at their place there.
+        let first = selection::card_block(card.message.map(|at| at * selection::BLOCK_IDS));
+        let paragraphs =
+            |cx: &Context<Self>| self.ai_paragraphs(&card.text, first, selectable, t, cx);
         let id = card.id;
         let title = match &card.kind {
             CardKind::Summary => t!("ai-card-summary"),
@@ -482,12 +513,18 @@ impl Nimbra {
                     .truncate(),
             );
         if done && !card.text.is_empty() {
-            let text = card.text.clone();
-            head = head.child(tool("ai-card-copy", "copy", t!("ai-card-copy")).on_click(
-                cx.listener(move |_, _, _, cx| {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
-                }),
-            ));
+            let (text, key) = (card.text.clone(), format!("ai-card/{id}"));
+            // A check for a moment once copied.
+            let copied = self.copied.as_ref().is_some_and(|(k, _)| *k == key);
+            let copy = if copied {
+                tool("ai-card-copy", "done", t!("reading-copied"))
+            } else {
+                tool("ai-card-copy", "copy", t!("ai-card-copy"))
+            };
+            head =
+                head.child(copy.on_click(cx.listener(move |this, _, _, cx| {
+                    this.copy_text(key.clone(), text.clone(), cx)
+                })));
         }
         if done || matches!(card.state, CardState::Failed(_)) {
             head = head.child(
@@ -549,7 +586,7 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(12.))
-                .child(paragraphs(&card.text, self.settings.reader_text, t))
+                .child(paragraphs(cx))
                 .child(settings_window::settings_ai::limit_callout(
                     t,
                     Some(
@@ -561,9 +598,7 @@ impl Nimbra {
                             .into_any_element(),
                     ),
                 )),
-            CardState::Running(_) | CardState::Done => {
-                paragraphs(&card.text, self.settings.reader_text, t)
-            }
+            CardState::Running(_) | CardState::Done => paragraphs(cx),
             CardState::Failed(e) => {
                 let set_up = matches!(
                     e,
@@ -730,38 +765,52 @@ thread_local! {
         Default::default();
 }
 
-/// The answer as plain text: each line its own, more room between paragraphs. At the
-/// reader's text size, as the email under it is.
-fn paragraphs(text: &str, size: crate::settings::TextSize, t: &Theme) -> Div {
-    let (text_size, line_height) = size.metrics();
-    div()
-        .flex()
-        .flex_col()
-        .gap(dp(8.))
-        .text_size(dp(text_size))
-        .line_height(dp(line_height))
-        .text_color(t.text2)
-        .children(
-            text.split("\n\n")
-                .map(str::trim)
-                .filter(|p| !p.is_empty())
-                .enumerate()
-                .map(|(n, p)| {
-                    // Each paragraph's words for a screen reader, in one node.
-                    div()
-                        .id(("ai-paragraph", n))
-                        .role(gpui::Role::Paragraph)
-                        .when(crate::a11y::listening(), |d| {
-                            d.aria_label(p.lines().map(str::trim_end).collect::<Vec<_>>().join(" "))
-                        })
-                        .flex()
-                        .flex_col()
-                        .children(
-                            p.lines()
-                                .map(|line| div().child(line.trim_end().to_string())),
-                        )
-                }),
-        )
+/// The answer's paragraphs, each line its own.
+fn paragraph_texts(text: &str) -> Vec<String> {
+    text.split("\n\n")
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| p.lines().map(str::trim_end).collect::<Vec<_>>().join("\n"))
+        .collect()
+}
+
+impl Nimbra {
+    /// The answer as plain text, more room between paragraphs, each paragraph a block of
+    /// `selectable` from `first` on. At the reader's text size, as the email under it is.
+    fn ai_paragraphs(
+        &self,
+        text: &str,
+        first: usize,
+        selectable: &selection::Selectable,
+        t: &Theme,
+        cx: &Context<Self>,
+    ) -> Div {
+        let (text_size, line_height) = self.settings.reader_text.metrics();
+        let selection = self.selection_in(&selectable.place);
+        div()
+            .flex()
+            .flex_col()
+            .gap(dp(8.))
+            .text_size(dp(text_size))
+            .line_height(dp(line_height))
+            .text_color(t.text2)
+            .children(paragraph_texts(text).into_iter().enumerate().map(|(n, p)| {
+                let id = first + n;
+                // Each paragraph's words for a screen reader, in one node.
+                let said = crate::a11y::listening().then(|| p.replace('\n', " "));
+                let selected = selection.and_then(|s| s.in_block(id, p.len()));
+                let styled = StyledText::new(p).with_highlights(selection::with_selection(
+                    Vec::new(),
+                    selected,
+                    t.violet.opacity(0.3),
+                ));
+                self.select_on_press(id, styled.layout().clone(), selectable, cx)
+                    .id(("ai-paragraph", n))
+                    .role(gpui::Role::Paragraph)
+                    .when_some(said, |d, said| d.aria_label(said))
+                    .child(styled)
+            }))
+    }
 }
 
 /// The newest message's time.
