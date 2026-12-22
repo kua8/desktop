@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Long names in the email list end in an ellipsis.** When a sender's name or a subject didn't fit its row, such as while the quick actions show under the pointer, it was cut off sharply mid-letter. It now ends in "…".
+
 ## [0.1.81] - 2026-12-22
 
 ### New

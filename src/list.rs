@@ -1141,8 +1141,7 @@ impl Nimbra {
         // snippet takes what is left, or a line of its own.
         let subject = div()
             .min_w(dp(0.))
-            .whitespace_nowrap()
-            .overflow_hidden()
+            .truncate()
             // Unread: bold and as bright as the sender, so it stands out from read mail at a
             // glance; standing out, bolder still, and read mail quieter (the open row stays
             // bright).
@@ -1388,8 +1387,7 @@ impl Nimbra {
                                         d.text_color(t.text3)
                                     })
                                     .min_w(dp(0.))
-                                    .whitespace_nowrap()
-                                    .overflow_hidden()
+                                    .truncate()
                                     .child(lit(t, short(&sender, sender_max), found));
                                 // How many more people it has: kept whole, the names give way.
                                 let more = more
