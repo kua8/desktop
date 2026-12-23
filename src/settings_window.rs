@@ -8897,15 +8897,28 @@ impl SettingsWindow {
         let sources = crate::signature::image_sources(&signature.html);
         if mode == SigMode::Preview {
             let this = cx.entity().downgrade();
-            crate::signature_images::ensure(sources.clone(), cx, move |cx| {
+            crate::signature_images::ensure(sources.clone(), cx, move |arrived, cx| {
                 this.update(cx, |this, cx| {
                     // Shown again, with the pictures that came.
-                    this.sig_loaded = None;
+                    if arrived {
+                        this.sig_loaded = None;
+                    }
                     cx.notify();
                 })
                 .ok();
             });
         }
+        // Why a picture is missing from the Preview, in place of the hint.
+        let failure = (mode == SigMode::Preview)
+            .then(|| crate::signature_images::failure(&sources))
+            .flatten();
+        let hint = match failure {
+            Some(crate::signature_images::Failure::Private) => {
+                t!("settings-signature-image-private")
+            }
+            Some(crate::signature_images::Failure::Other) => t!("settings-signature-image-failed"),
+            None => hint,
+        };
         // An icon, framed as Delete beside it is.
         let refresh = (mode == SigMode::Preview && !sources.is_empty()).then(|| {
             let hover = t.hover;
@@ -9109,7 +9122,7 @@ impl SettingsWindow {
             .child(spoken_text(
                 "sig-hint",
                 hint.clone(),
-                meta(hint, t.text3).mt(dp(6.)),
+                meta(hint, if failure.is_some() { t.error } else { t.text3 }).mt(dp(6.)),
             ))
             .into_any_element()
     }
