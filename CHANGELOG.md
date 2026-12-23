@@ -15,6 +15,7 @@
 - **Bookings and reports no longer show a sign-in code.** A hotel's or a rate's number in a reservation, or a message that only mentions Unicode, could show the card for a verification code. It now shows only for a code you sign in with. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **A draft can't be sent twice by mistake.** A draft opened again from Drafts while its Undo still showed could be sent a second time, or open in two windows at once. Nimbra now brings its window forward, or says it is being sent. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A reply kept as a draft shows on its row at once.** After you closed a reply and kept it, its row in the Inbox could take up to 30 seconds to say Draft, or to stop saying it once the draft was sent or discarded. It now changes right away. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **A signature's picture that can't be loaded says why.** Settings left the picture out of the Preview without a word. It now says when the address is on a private network, which Nimbra never contacts, or that it couldn't be loaded and what to try. Thanks, [kua8](https://github.com/kua8).
 
 ## [0.1.83] - 2026-12-23
 
