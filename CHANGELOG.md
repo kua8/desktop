@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### New
+
+- **The tray icon on Windows shows unread mail.** With Nimbra closed to the tray, its icon now has the same red badge and number as the taskbar button, and its tooltip has the exact count. It follows the Badge app icon setting. Thanks, [kua8](https://github.com/kua8), and [Fr0sk](https://github.com/Fr0sk) for the idea.
+
 ### Changed
 
 - **New mail arrives at once on your other accounts too.** Only the account you were looking at heard of new mail the moment it came; the others waited for their next check, up to 30 seconds with the default setting. Now up to five accounts, the one shown among them, hear at once where their server can say so (IMAP and JMAP), and so do their notifications. Gmail accounts, and any past the fifth, are checked as often as you set in Settings, as before. Thanks, [MDrueke](https://github.com/MDrueke).
