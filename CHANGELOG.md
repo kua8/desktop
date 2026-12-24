@@ -34,6 +34,7 @@
 - **The Draft tag goes once the draft is sent.** Back in the inbox, the conversation could still say Draft. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **A reply you close shows in its conversation at once.** Its draft took ten seconds or more to appear there on a slow server. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Drafts on a slow connection are saved, once.** On IMAP and Microsoft accounts, a draft the server had stored could be reported as not saved, and saving it again left two copies. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Nimbra says why a file window won't open.** When the system's Open or Save window failed to appear, clicking Attach, or a button in Settings that opens one, did nothing. Nimbra now shows the reason. Thanks, [kua8](https://github.com/kua8).
 
 ## [0.1.85] - 2026-12-24
 
