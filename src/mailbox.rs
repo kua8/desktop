@@ -4450,6 +4450,27 @@ impl Nimbra {
         }
     }
 
+    /// `change` did not go through (refused, or cancelled): what `reflect` made of it here is
+    /// over, or the next listing would leave the thread out though it never left.
+    pub(super) fn unreflect(&mut self, account: &str, id: &str, change: mail::Change) {
+        let undo = change.inverse();
+        // Back in the lists kept for a return.
+        if let Some(undo) = undo
+            && let Some(row) = self.row_of(id, account)
+        {
+            let mail = self.mails[row].clone();
+            self.reflect(account, &mail, undo);
+        }
+        // Nothing moved on the server, so every listing has it right: nothing is kept for
+        // them, nor what undoing it noted (back in the inbox, where it may never have been).
+        for change in [Some(change), undo].into_iter().flatten() {
+            let (into, out_of) = reflected(change);
+            for &view in into.iter().chain(out_of) {
+                self.pending.forget(view, account, id);
+            }
+        }
+    }
+
     /// `reflect`'s changes in the lists kept for a return.
     fn reflect_kept(&mut self, changes: &[crate::pending::Changed]) {
         crate::pending::reflect(
@@ -4918,6 +4939,9 @@ impl Nimbra {
             if let Some(undo) = change.inverse() {
                 self.relabel_kept(&account, &id, undo);
             }
+            if removed {
+                self.unreflect(&account, &id, change);
+            }
             if removed && let Some(row) = self.row_of(&id, &account) {
                 self.done[row] = false;
                 if let Some(position) = self.history.iter().rposition(|i| *i == row) {
@@ -4928,7 +4952,7 @@ impl Nimbra {
         if cancelled {
             cx.notify();
         } else if say {
-            self.fail(error, cx);
+            self.fail_change(error, cx);
         }
     }
 

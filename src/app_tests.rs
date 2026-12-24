@@ -2404,6 +2404,111 @@ fn threads_the_server_refused_are_put_back_said_once_and_go_again_with_retry() {
     assert_eq!(queue_pill(&nimbra, cx), None);
 }
 
+/// Archives `picked` (the open one alone, or several at once), which the server refuses.
+fn refuse_archiving(
+    app: &mut gpui::TestAppContext,
+    picked: &[&str],
+    check: impl FnOnce(&Entity<Nimbra>, &mut gpui::VisualTestContext),
+) {
+    let fake = inbox();
+    *fake.refused_threads.lock().unwrap() = vec!["t1".into(), "t2".into()];
+    let (_one, nimbra, cx) = signed_in(app, fake.clone());
+    open_the_top(cx);
+    if picked.len() > 1 {
+        pick(&nimbra, cx, picked);
+    }
+    nimbra.update(cx, |n, cx| n.remove_selected(mail::Change::Archive, cx));
+    cx.run_until_parked();
+    check(&nimbra, cx);
+}
+
+/// Refused, it never left the inbox: listed again right after, it is still there.
+#[test]
+fn a_thread_whose_archive_was_refused_is_still_there_when_the_inbox_is_listed_again() {
+    for picked in [&["t1"][..], &["t1", "t2"]] {
+        let mut app = gpui::TestAppContext::single();
+        refuse_archiving(&mut app, picked, |nimbra, cx| {
+            // Opening the next one reads it: not looked at here.
+            let ids = |cx: &mut gpui::VisualTestContext| -> Vec<String> {
+                let rows = rows(nimbra, cx);
+                rows.iter().map(|r| r.replace('*', "")).collect()
+            };
+            let all = ["t1", "t2", "t3"];
+            assert_eq!(ids(cx), all, "back where they were");
+            nimbra.update(cx, |n, cx| n.refresh(cx));
+            cx.run_until_parked();
+            assert_eq!(ids(cx), all, "listed again");
+            nimbra.update(cx, |n, cx| n.select_mailbox(View::Starred, cx));
+            cx.run_until_parked();
+            nimbra.update(cx, |n, cx| n.select_mailbox(View::Inbox, cx));
+            cx.run_until_parked();
+            assert_eq!(ids(cx), all, "shown again");
+        });
+    }
+}
+
+/// Listing the mailbox again, as happens right after a change, leaves what was refused on
+/// screen.
+#[test]
+fn a_refused_archive_is_still_said_when_the_inbox_is_listed_again() {
+    let mut app = gpui::TestAppContext::single();
+    refuse_archiving(&mut app, &["t1"], |nimbra, cx| {
+        let said = notice(nimbra, cx);
+        assert!(said.is_some());
+        nimbra.update(cx, |n, cx| n.refresh(cx));
+        cx.run_until_parked();
+        assert_eq!(notice(nimbra, cx), said);
+    });
+}
+
+/// Refused as spam from Starred: it was never in the inbox, and does not show there.
+#[test]
+fn a_starred_thread_whose_spam_was_refused_does_not_come_into_the_inbox() {
+    let fake = inbox();
+    fake.add_message("t9", "m9", &["STARRED"], 9_000);
+    *fake.refused_threads.lock().unwrap() = vec!["t9".into()];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let has = |cx: &mut gpui::VisualTestContext| {
+        let rows = rows(&nimbra, cx);
+        rows.iter().any(|r| r.starts_with("t9"))
+    };
+    assert!(!has(cx), "not in the inbox");
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Starred, cx));
+    cx.run_until_parked();
+    assert!(has(cx), "starred");
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t9", cx), "t9 is listed");
+        n.remove_selected(mail::Change::Spam, cx)
+    });
+    cx.run_until_parked();
+    assert!(notice(&nimbra, cx).is_some(), "refused, and said");
+    assert!(has(cx), "back in Starred");
+    // Shown from memory first, before it is listed again.
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Inbox, cx));
+    assert!(!has(cx), "shown at once");
+    cx.run_until_parked();
+    assert!(!has(cx), "listed again");
+}
+
+/// A mailbox that did not load says so until it loads, though a refused change said the
+/// same before.
+#[test]
+fn a_mailbox_s_error_goes_once_it_loads_though_a_refused_change_said_the_same() {
+    let mut app = gpui::TestAppContext::single();
+    refuse_archiving(&mut app, &["t1"], |nimbra, cx| {
+        nimbra.update(cx, |n, cx| {
+            n.fail_change(anyhow::anyhow!("busy"), cx);
+            assert_eq!(n.notice.as_deref(), Some("busy"));
+            n.fail(anyhow::anyhow!("busy"), cx);
+        });
+        nimbra.update(cx, |n, cx| n.refresh(cx));
+        cx.run_until_parked();
+        assert_eq!(notice(nimbra, cx), None);
+    });
+}
+
 #[test]
 fn retry_sends_again_threads_no_longer_in_the_list_shown() {
     let fake = inbox();
