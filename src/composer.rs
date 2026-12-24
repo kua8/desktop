@@ -4793,11 +4793,18 @@ impl Nimbra {
             multiple: true,
             prompt: Some(t!("compose-attach")),
         });
+        let shown_in = cx.active_window();
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = picked.await {
-                this.update(cx, |this, cx| this.attach_files(paths, cx))
-                    .ok();
-            }
+            let picked = crate::picker::answer(picked.await);
+            this.update(cx, |this, cx| match picked {
+                Ok(Some(paths)) => this.attach_files(paths, cx),
+                Ok(None) => {}
+                Err(said) => {
+                    this.say_failure_in(shown_in, said);
+                    cx.notify();
+                }
+            })
+            .ok();
         })
         .detach();
     }

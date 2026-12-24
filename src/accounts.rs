@@ -1451,8 +1451,17 @@ impl Nimbra {
             prompt: Some(t!("accounts-choose")),
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
+            let paths = match crate::picker::answer(picked.await) {
+                Ok(Some(paths)) => paths,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| {
+                        this.picture_error = Some((account, said));
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
             };
             let Some(path) = paths.into_iter().next() else {
                 return;

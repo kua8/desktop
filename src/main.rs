@@ -61,6 +61,7 @@ mod notify;
 mod one_instance;
 mod paste_media;
 mod pending;
+mod picker;
 mod place;
 mod popup;
 mod print;
