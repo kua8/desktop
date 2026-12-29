@@ -3600,7 +3600,11 @@ impl Nimbra {
             .filter(|p| !p.is_empty())
             .collect();
         row.body = nimbra_core::rich::from_text(paragraphs).into();
-        row.html = out.html.as_deref().map(Into::into);
+        // The signature's own pictures as they are sent, not by the address they are kept under.
+        row.html = out
+            .html
+            .as_deref()
+            .map(|html| nimbra_core::signature_pictures::embed(html).as_ref().into());
         row.loaded = new;
         // Its row where it is listed now (on screen, or kept for a return): brought up to
         // date in place.
